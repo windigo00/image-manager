@@ -1,0 +1,78 @@
+# NSFW Allowlist Patterns (regex)
+# These patterns are checked BEFORE flagging.
+# If any line matches the prompt, the image is NOT flagged as NSFW.
+# Lines starting with # are comments.
+
+# Art and educational context
+sculpture
+statue
+anatomy.*study
+art.*model
+classical.?art
+renaissance.?art
+museum
+gallery.*exhibit
+painting.*study
+drawing.*study
+photography.*study
+
+# Clothing and fashion
+lingerie.*fashion
+bikini.*fashion
+swimsuit
+fashion.?shoot
+modeling
+runway
+catalogue.*shoot
+editorial.?shoot
+
+# Medical and scientific
+medical
+anatomical
+scientific
+educational
+textbook
+diagram
+illustration
+
+# Nature and animals
+animal
+wildlife
+nature
+bird
+fish
+reptile
+insect
+mammal
+
+# Fantasy and fictional
+fantasy.?art
+concept.?art
+character.?design
+costume
+cosplay
+armor
+superhero
+
+# Sports and fitness
+sports
+athletic
+fitness
+workout
+gym
+swimming.*pool
+beach.*sports
+volleyball
+
+# Food and objects
+fruit
+vegetable
+bread
+cake
+bread.*loaf
+cushion
+pillow
+rock
+stone
+log
+wood

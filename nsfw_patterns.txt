@@ -1,0 +1,87 @@
+# NSFW Detection Patterns (category-based regex)
+# Format: one regex per line. Lines starting with # are comments.
+# Category headers start with "##"
+# All patterns are case-insensitive.
+
+## Nudity
+naked
+nude\b
+unclothed
+barely.?clothed
+bare.?chest
+bare.?breast
+topless
+stripped.?naked
+strip.?tease
+uncovered.?genital
+exposed.?breast
+exposed.?nipple
+bare.?shoulder.*bare.?chest
+full.?nude
+semi.?nude
+partial.?nude
+bare.?skin
+bare.?body
+bare.?back
+bare.?foot.*nude
+
+## Sexual Content
+\bxxx\b
+\bnsfw\b
+hentai
+erotica
+erotic
+porn
+pornographic
+lascivious
+lewd
+suggestive.?pose
+sexual
+sexting
+genital
+areola
+cleavage
+pussy
+cock
+dick
+penis
+vagina
+masturbat
+orgasm
+intercourse
+sex.?act
+bondage
+fetish
+dominat.*submiss
+bdsm
+lactat
+milking.?breast
+breastfeed.*nude
+
+## Gore and Violence
+gore
+gory
+blood.*splatter
+disembowe
+dismember
+mutilat
+corpse
+dead.?body
+viscera
+entrail
+skull.*bones
+gruesome
+macabre
+torture
+flaying
+
+## Inappropriate
+loli
+shota
+underage.*nude
+child.*naked
+child.*nude
+minor.*sexual
+prepubescent
+csam
+pedophil

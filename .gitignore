@@ -1,0 +1,10 @@
+/vendor/
+/composer.lock
+/composer-setup.php
+/composer.phar
+/db/*.sqlite
+/logs/*.log
+/thumbnails/*
+/nsfw_log.txt
+/thumbnails/.gitkeep
+tests/source_images/*
