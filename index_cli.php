@@ -14,6 +14,11 @@
 
 declare(strict_types=1);
 
+// Only load config and run when executed directly (not when included by tests)
+if (php_sapi_name() !== 'cli' || realpath($argv[0] ?? '') !== realpath(__FILE__)) {
+    return;
+}
+
 require_once __DIR__ . '/config.php';
 
 // ---- CLI Argument Parsing ----
@@ -176,7 +181,7 @@ function collectImageFiles(string $dir): array
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator(
             $dir,
-            RecursiveDirectoryIterator::SKIP_DOTS | RecursiveDirectoryIterator::SKIP_INODES
+            RecursiveDirectoryIterator::SKIP_DOTS
         )
     );
 
@@ -256,7 +261,9 @@ function readPngTextChunks(string $filePath): ?array
         $header = fread($fh, 8);
         if (strlen($header) < 8) break;
 
-        $length = unpack('Nlen', substr($header, 0, 4))[1];
+        $lenArr = unpack('Nlen', substr($header, 0, 4));
+        $length = $lenArr['len'] ?? null;
+        if ($length === null) break;
         $chunkType = substr($header, 4, 4);
 
         if ($chunkType === 'tEXt' || $chunkType === 'iTXt') {
@@ -292,60 +299,62 @@ function readPngTextChunks(string $filePath): ?array
     return $results ?: null;
 }
 
+function caseInsensitiveLookup(array $chunks, array $keys): ?string
+{
+    $lower = array_change_key_case($chunks, CASE_LOWER);
+    foreach ($keys as $key) {
+        $lk = strtolower($key);
+        if (isset($lower[$lk])) {
+            return $lower[$lk];
+        }
+    }
+    return null;
+}
+
 function mergeChunkMeta(array $chunks, array &$meta): void
 {
-    foreach (PROMPT_KEYS as $key) {
-        if (isset($chunks[$key])) {
-            $meta['prompt'] = $chunks[$key];
-            break;
-        }
+    // Check for A1111 "Parameters" block first (contains all metadata)
+    $paramsVal = caseInsensitiveLookup($chunks, ['Parameters']);
+    if ($paramsVal !== null) {
+        extractPromptFromText($paramsVal, $meta);
     }
 
-    foreach (NEGPROMPT_KEYS as $key) {
-        if (isset($chunks[$key])) {
-            $meta['negative_prompt'] = $chunks[$key];
-            break;
-        }
+    // Fill remaining fields from individual chunk keys
+    if ($meta['negative_prompt'] === '') {
+        $val = caseInsensitiveLookup($chunks, NEGPROMPT_KEYS);
+        if ($val !== null) $meta['negative_prompt'] = $val;
     }
 
-    foreach (MODEL_KEYS as $key) {
-        if (isset($chunks[$key])) {
-            $meta['model'] = $chunks[$key];
-            break;
-        }
+    if ($meta['model'] === '') {
+        $val = caseInsensitiveLookup($chunks, MODEL_KEYS);
+        if ($val !== null) $meta['model'] = $val;
     }
 
-    foreach (SEED_KEYS as $key) {
-        if (isset($chunks[$key])) {
-            $meta['seed'] = (int)$chunks[$key];
-            break;
-        }
+    if ($meta['seed'] === null) {
+        $val = caseInsensitiveLookup($chunks, SEED_KEYS);
+        if ($val !== null) $meta['seed'] = (int)$val;
     }
 
-    foreach (STEPS_KEYS as $key) {
-        if (isset($chunks[$key])) {
-            $meta['steps'] = (int)$chunks[$key];
-            break;
-        }
+    if ($meta['steps'] === null) {
+        $val = caseInsensitiveLookup($chunks, STEPS_KEYS);
+        if ($val !== null) $meta['steps'] = (int)$val;
     }
 
-    foreach (CFG_KEYS as $key) {
-        if (isset($chunks[$key])) {
-            $meta['cfg_scale'] = (float)$chunks[$key];
-            break;
-        }
+    if ($meta['cfg_scale'] === null) {
+        $val = caseInsensitiveLookup($chunks, CFG_KEYS);
+        if ($val !== null) $meta['cfg_scale'] = (float)$val;
     }
 
-    foreach (SAMPLER_KEYS as $key) {
-        if (isset($chunks[$key])) {
-            $meta['sampler'] = $chunks[$key];
-            break;
-        }
+    if ($meta['sampler'] === '') {
+        $val = caseInsensitiveLookup($chunks, SAMPLER_KEYS);
+        if ($val !== null) $meta['sampler'] = $val;
     }
 
-    // Fallback: parse A1111 "Parameters" block
-    if ($meta['prompt'] === '' && isset($chunks['Parameters'])) {
-        extractPromptFromText($chunks['Parameters'], $meta);
+    // If no Parameters block found, try direct prompt keys
+    if ($meta['prompt'] === '') {
+        $promptKeys = array_diff(PROMPT_KEYS, ['Parameters']);
+        $val = caseInsensitiveLookup($chunks, $promptKeys);
+        if ($val !== null) $meta['prompt'] = $val;
     }
 }
 
@@ -353,23 +362,42 @@ function extractPromptFromText(string $text, array &$meta): void
 {
     $lines = explode("\n", trim($text));
 
-    foreach ($lines as $line) {
+    foreach ($lines as $i => $line) {
         $line = trim($line);
 
+        // Prompt label (vanilla A1111 format)
         if (preg_match('/^Prompt:\s*(.+)$/i', $line, $m)) {
             $meta['prompt'] = trim($m[1]);
-        } elseif (preg_match('/^Negative prompt:\s*(.+)$/i', $line, $m)) {
+            continue;
+        }
+
+        // Negative prompt
+        if (preg_match('/^Negative prompt:\s*(.+)$/i', $line, $m)) {
             $meta['negative_prompt'] = trim($m[1]);
-        } elseif (preg_match('/^Model:\s*(.+)$/i', $line, $m)) {
-            $meta['model'] = trim($m[1]);
-        } elseif (preg_match('/Steps:\s*(\d+)/i', $line, $m)) {
+            continue;
+        }
+
+        // ForgeUI: comma-separated metadata line
+        // e.g. "Steps: 20, Sampler: Euler a, CFG scale: 5.5, Seed: 123, Model: foo"
+        if (preg_match('/Steps:\s*(\d+)/i', $line, $m)) {
             $meta['steps'] = (int)$m[1];
-        } elseif (preg_match('/Sampler:\s*(\w+)/i', $line, $m)) {
+        }
+        if (preg_match('/Sampler:\s*([^,\n]+)/i', $line, $m)) {
             $meta['sampler'] = trim($m[1]);
-        } elseif (preg_match('/CFG scale:\s*([\d.]+)/i', $line, $m)) {
+        }
+        if (preg_match('/CFG scale:\s*([\d.]+)/i', $line, $m)) {
             $meta['cfg_scale'] = (float)$m[1];
-        } elseif (preg_match('/Seed:\s*(\d+)/i', $line, $m)) {
+        }
+        if (preg_match('/Seed:\s*(\d+)/i', $line, $m)) {
             $meta['seed'] = (int)$m[1];
+        }
+        if (preg_match('/Model:\s*([^,\n]+)/i', $line, $m)) {
+            $meta['model'] = trim($m[1]);
+        }
+
+        // Fallback: first unlabeled line is the prompt (ForgeUI format)
+        if ($meta['prompt'] === '' && $line !== '' && !preg_match('/^(Negative\s+prompt|Steps|Sampler|CFG|Seed|Model)/i', $line)) {
+            $meta['prompt'] = $line;
         }
     }
 }

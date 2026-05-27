@@ -57,22 +57,56 @@ class Indexer
         ];
 
         $lines = explode("\n", $data);
-        foreach ($lines as $line) {
-            if (strpos($line, 'Prompt:') === 0) {
+        foreach ($lines as $i => $line) {
+            // Prompt label (vanilla A1111 format)
+            if (stripos($line, 'Prompt:') === 0) {
                 $result['prompt'] = trim(substr($line, 7));
-            } elseif (strpos($line, 'Negative prompt:') === 0) {
+                continue;
+            }
+
+            // Negative prompt
+            if (stripos($line, 'Negative prompt:') === 0) {
                 $result['negative_prompt'] = trim(substr($line, 16));
-            } elseif (strpos($line, 'Model:') === 0 || strpos($line, 'Checkpoint:') === 0) {
-                $prefix = strpos($line, 'Model:') === 0 ? 6 : 11;
-                $result['model'] = trim(substr($line, $prefix));
-            } elseif (strpos($line, 'Steps:') === 0) {
-                $result['steps'] = intval(trim(substr($line, 6)));
-            } elseif (strpos($line, 'CFG scale:') === 0) {
-                $result['cfg_scale'] = floatval(trim(substr($line, 10)));
-            } elseif (strpos($line, 'Sampler:') === 0) {
-                $result['sampler'] = trim(substr($line, 8));
-            } elseif (strpos($line, 'Seed:') === 0) {
-                $result['seed'] = intval(trim(substr($line, 5)));
+                continue;
+            }
+
+            // ForgeUI: comma-separated metadata line
+            // e.g. "Steps: 20, Sampler: Euler a, CFG scale: 5.5, Seed: 123, Model: foo"
+            $pos = stripos($line, 'Steps:');
+            if ($pos !== false) {
+                $rest = substr($line, $pos + 6);
+                $result['steps'] = intval(trim(strtok($rest, ',')));
+            }
+            $pos = stripos($line, 'CFG scale:');
+            if ($pos !== false) {
+                $rest = substr($line, $pos + 10);
+                $result['cfg_scale'] = floatval(trim(strtok($rest, ',')));
+            }
+            $pos = stripos($line, 'Sampler:');
+            if ($pos !== false) {
+                $rest = substr($line, $pos + 8);
+                $result['sampler'] = trim(strtok($rest, ','));
+            }
+            $pos = stripos($line, 'Seed:');
+            if ($pos !== false) {
+                $rest = substr($line, $pos + 5);
+                $result['seed'] = intval(trim(strtok($rest, ',')));
+            }
+            $pos = stripos($line, 'Model:');
+            if ($pos !== false) {
+                $rest = substr($line, $pos + 6);
+                $result['model'] = trim(strtok($rest, ','));
+            }
+            $pos = stripos($line, 'Checkpoint:');
+            if ($pos !== false && $result['model'] === null) {
+                $rest = substr($line, $pos + 11);
+                $result['model'] = trim(strtok($rest, ','));
+            }
+
+            // Fallback: first unlabeled line is the prompt (ForgeUI format)
+            if ($result['prompt'] === null && trim($line) !== ''
+                && stripos($line, 'Negative prompt:') !== 0) {
+                $result['prompt'] = trim($line);
             }
         }
 

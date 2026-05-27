@@ -48,6 +48,22 @@ class IndexerTest extends TestCase
         $this->assertNull($result['seed']);
     }
 
+    public function testParseA1111ParametersForgeUIFormat(): void
+    {
+        $data = "loving night, small human boy, very transcendental and big and mature ghost and girl futanari, on side, very lewd cuddle with anal sex, lewd grab, very dreamy pleasure, heavy breath, sexy moan, pushing deeper and deeper, very perverse dream sex, cum in, very intimate and very erotic, semirealistic, super realistic, insane details, ultrarealistic, masterpiece, best quality, amazing quality, very aesthetic, absurdres
+Negative prompt: leather, latex, (text:1.1), extra hand, patreon, drawing, sketch, child, wrong number of fingers, gaping anus, anal dildo, bad contour, misaligned, censored
+Steps: 20, Sampler: Euler a, Schedule type: Karras, CFG scale: 5.5, Seed: 520649505, Size: 1440x960, Model hash: fa091855ab, Model: loxsFurryLand_v40, Version: f2.0.1v1.10.1-previous-669-gdfdcbab6";
+        $result = $this->indexer->parseA1111Parameters($data);
+
+        $this->assertStringContainsString('loving night', $result['prompt']);
+        $this->assertStringContainsString('leather', $result['negative_prompt']);
+        $this->assertStringContainsString('loxsFurryLand_v40', $result['model']);
+        $this->assertEquals(20, $result['steps']);
+        $this->assertEquals(5.5, $result['cfg_scale']);
+        $this->assertStringContainsString('Euler a', $result['sampler']);
+        $this->assertEquals(520649505, $result['seed']);
+    }
+
     public function testParseA1111ParametersEmpty(): void
     {
         $result = $this->indexer->parseA1111Parameters('');

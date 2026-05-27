@@ -31,7 +31,7 @@ define('GALLERY_PER_PAGE', 48);
 
 // ---- Server ----
 define('SERVER_HOST', '0.0.0.0');
-define('SERVER_PORT', 8181);
+define('SERVER_PORT', 8080);
 
 // ---- NSFW ----
 define('NSFW_SENSITIVITY', 'simple');

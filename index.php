@@ -237,14 +237,18 @@ function parsePngMetadata(string $filePath, \AI\ImageManager\Indexer $indexer): 
             break;
         }
 
-        $length = unpack('Nlen', $header[0] . $header[1] . $header[2] . $header[3])[1];
+        $lenArr = unpack('Nlen', $header[0] . $header[1] . $header[2] . $header[3]);
+        $length = $lenArr['len'] ?? null;
+        if ($length === null) break;
         $chunkType = $header[4] . $header[5] . $header[6] . $header[7];
 
         if ($chunkType === 'IHDR') {
             $ihdrData = fread($fh, $length);
             if ($ihdrData && strlen($ihdrData) >= 4) {
-                $width = unpack('Nw', $ihdrData[0] . $ihdrData[1] . $ihdrData[2] . $ihdrData[3])[1];
-                $height = unpack('Nh', $ihdrData[4] . $ihdrData[5] . $ihdrData[6] . $ihdrData[7])[1];
+                $wArr = unpack('Nw', $ihdrData[0] . $ihdrData[1] . $ihdrData[2] . $ihdrData[3]);
+                $hArr = unpack('Nh', $ihdrData[4] . $ihdrData[5] . $ihdrData[6] . $ihdrData[7]);
+                $width  = $wArr['w'] ?? null;
+                $height = $hArr['h'] ?? null;
             }
             fread($fh, 4);
             continue;
