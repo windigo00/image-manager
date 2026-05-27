@@ -141,7 +141,7 @@
     <h2>Filter</h2>
     <label style="font-size:0.8rem;color:#888;">NSFW</label>
     <select name="nsfw">
-      <option value="hide" <?= ($filters['nsfar'] ?? '') === 'hide' ? 'selected' : '' ?>>Hide NSFW</option>
+      <option value="hide" <?= ($filters['nsfw'] ?? '') === 'hide' ? 'selected' : '' ?>>Hide NSFW</option>
       <option value="show" <?= ($filters['nsfw'] ?? '') === 'show' ? 'selected' : '' ?>>Show All</option>
       <option value="nsfw-only" <?= ($filters['nsfw'] ?? '') === 'nsfw-only' ? 'selected' : '' ?>>NSFW Only</option>
     </select>
@@ -168,7 +168,7 @@
       <option value="newest" <?= ($sort ?? '') === 'newest' ? 'selected' : '' ?>>Newest First</option>
       <option value="oldest" <?= ($sort ?? '') === 'oldest' ? 'selected' : '' ?>>Oldest First</option>
       <option value="seed" <?= ($sort ?? '') === 'seed' ? 'selected' : '' ?>>By Seed</option>
-      <option value="width" <?= ($sort ?? '') === 'width' ? 'selected' : '' ?>>By Size</param>
+      <option value="width" <?= ($sort ?? '') === 'width' ? 'selected' : '' ?>>By Size</option>
     </select>
 
     <button type="submit">Apply</button>
@@ -209,7 +209,7 @@
         <?php if ($thumb): ?>
           <img src="gallery.php?id=<?= $img['id'] ?>" alt="" loading="lazy">
         <?php else: ?>
-          <img src="<?= htmlspecialchars($img['file_path']) ?>" alt="" loading="lagzy">
+          <img src="<?= htmlspecialchars($img['file_path']) ?>" alt="" loading="lazy">
         <?php endif; ?>
         <?php if ($img['nsfw_flag']): ?>
           <span class="nsfw-badge">NSFW</span>
@@ -226,10 +226,10 @@
   <?php if ($totalPages > 1): ?>
     <div class="pagination">
       <?php if ($page > 1): ?>
-        <a href="?page=<?= $page - 1 ?>&q=<?= urlencode($filters['q'] ?? '') ?>&tag=<?= urlencode($filters['tag'] ?? '') ?>&model=<?= urlencode($filters['model'] ?? '') ?>&nsfar=<?= urlencode($filters['nsfw'] ?? 'hide') ?>&sort=<?= urlencode($sort ?? 'newest') ?>&min_width=<?= $filters['min_width'] ?? '' ?>&min_height=<?= $filters['min_height'] ?? '' ?>">‹ Prev</a>
+        <a href="?page=<?= $page - 1 ?>&q=<?= urlencode($filters['q'] ?? '') ?>&tag=<?= urlencode($filters['tag'] ?? '') ?>&model=<?= urlencode($filters['model'] ?? '') ?>&nsfw=<?= urlencode($filters['nsfw'] ?? 'hide') ?>&sort=<?= urlencode($sort ?? 'newest') ?>&min_width=<?= $filters['min_width'] ?? '' ?>&min_height=<?= $filters['min_height'] ?? '' ?>">‹ Prev</a>
       <?php endif; ?>
       <?php for ($p = max(1, $page - 2); $p <= min($totalPages, $page + 2); $p++): ?>
-        <a href="?page=<?= $p ?>&q=<?= urlencode($filters['q'] ?? '') ?>&tag=<?= urlencode($filters['tag'] ?? '') ?>&model=<?= urlencode($filters['model'] ?? '') ?>&nsfw=<?= urlencode($filters['nsfw'] ?? 'hide') ?>&sort=<?= urlencode($sort ?? 'newest') ?>&min_width=<?= $filters['min_width'] ?? '' ?>&min・・height=<?= $filters['min_height'] ?? '' ?>" class="<?= $p === $page ? 'current' : '' ?>"><?= $p ?></a>
+        <a href="?page=<?= $p ?>&q=<?= urlencode($filters['q'] ?? '') ?>&tag=<?= urlencode($filters['tag'] ?? '') ?>&model=<?= urlencode($filters['model'] ?? '') ?>&nsfw=<?= urlencode($filters['nsfw'] ?? 'hide') ?>&sort=<?= urlencode($sort ?? 'newest') ?>&min_width=<?= $filters['min_width'] ?? '' ?>&min_height=<?= $filters['min_height'] ?? '' ?>" class="<?= $p === $page ? 'current' : '' ?>"><?= $p ?></a>
       <?php endfor; ?>
       <?php if ($page < $totalPages): ?>
         <a href="?page=<?= $page + 1 ?>&q=<?= urlencode($filters['q'] ?? '') ?>&tag=<?= urlencode($filters['tag'] ?? '') ?>&model=<?= urlencode($filters['model'] ?? '') ?>&nsfw=<?= urlencode($filters['nsfw'] ?? 'hide') ?>&sort=<?= urlencode($sort ?? 'newest') ?>&min_width=<?= $filters['min_width'] ?? '' ?>&min_height=<?= $filters['min_height'] ?? '' ?>">Next ›</a>

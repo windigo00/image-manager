@@ -97,6 +97,10 @@ class GalleryController
             'totalPages' => $totalPages,
             'models' => $models,
             'tags' => $tags,
+            'offset' => $offset,
+            'perPage' => $perPage,
+            'totalCount' => $totalCount,
+            'imageService' => $this->imageService,
         ]);
     }
 

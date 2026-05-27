@@ -80,7 +80,7 @@ class ImageService
     public function serveImage(string $filePath): void
     {
         if (!is_file($filePath)) {
-            http_response_string_404(); // This doesn't exist, I will use standard way
+            http_response_code(404);
             return;
         }
 
