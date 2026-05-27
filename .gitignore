@@ -7,4 +7,5 @@
 /thumbnails/*
 /nsfw_log.txt
 /thumbnails/.gitkeep
-tests/source_images/*
+/tests/source_images/*
+/thumbs/*
