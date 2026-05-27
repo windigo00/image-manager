@@ -107,9 +107,14 @@ $stmtInsert = $pdo->prepare("
     ");
 
 $stmtTagInsert = $pdo->prepare("
-    INSERT INTO image_tags (image_id, tag)
-    VALUES (:image_id, :tag)
-    ON DUPLICATE KEY UPDATE tag = VALUES(tag)
+    INSERT INTO tags (name)
+    VALUES (:tag)
+    ON DUPLICATE KEY UPDATE name = VALUES(name)
+    ");
+
+$stmtMappingInsert = $pdo->prepare("
+    INSERT IGNORE INTO image_tag_mapping (image_id, tag_id)
+    VALUES (:image_id, :tag_id)
     ");
 
 $stmtNsfwLog = $pdo->prepare("
@@ -119,20 +124,24 @@ $stmtNsfwLog = $pdo->prepare("
 
 $stmtPathExists = $pdo->prepare("SELECT id FROM images WHERE file_path = :fp LIMIT 1");
 
+$tagCache = []; // Cache for tag IDs to avoid repeated SELECTs
+
 foreach ($imageFiles as $idx => $filePath) {
     $batch[] = $filePath;
 
     if (count($batch) >= INDEX_BATCH_SIZE) {
         $pdo->beginTransaction();
         try {
-            $processed += processBatch(
-                $batch, $sourceDir, $nsfwDestDir, $dryRun,
-                $pdo, $stmtInsert, $stmtTagInsert, $stmtNsfwLog, $stmtPathExists,
-                $nsfwPatterns, $nsfwAllowlist,
-                $indexed, $skipped, $nsfwCount
-            );
+                $processed += processBatch(
+                    $batch, $sourceDir, $nsfwDestDir, $dryRun,
+                    $pdo, $stmtInsert, $stmtTagInsert, $stmtMappingInsert, $stmtNsfwLog, $stmtPathExists,
+                    $nsfwPatterns, $nsfwAllowlist,
+                    $indexed, $skipped, $nsfwCount,
+                    $tagCache
+                );
             $pdo->commit();
         } catch (Exception $e) {
+
             $pdo->rollBack();
             fwrite(STDERR, "\nERROR in batch: " . $e->getMessage() . "\n");
         }
@@ -152,9 +161,10 @@ if ($batch) {
     try {
         $processed += processBatch(
             $batch, $sourceDir, $nsfwDestDir, $dryRun,
-            $pdo, $stmtInsert, $stmtTagInsert, $stmtNsfwLog, $stmtPathExists,
+            $pdo, $stmtInsert, $stmtTagInsert, $stmtMappingInsert, $stmtNsfwLog, $stmtPathExists,
             $nsfwPatterns, $nsfwAllowlist,
-            $indexed, $skipped, $nsfwCount
+            $indexed, $skipped, $nsfwCount,
+            $tagCache
         );
         $pdo->commit();
     } catch (Exception $e) {
@@ -400,7 +410,6 @@ function extractPromptFromText(string $text, array &$meta): void
             $meta['prompt'] = $line;
         }
     }
-}
 
 function classifyNsfw(string $prompt, string $negPrompt, array $patterns, array $allowlist): array
 {
@@ -474,10 +483,12 @@ function computeNsfwDestPath(string $sourcePath, string $sourceRoot, string $nsf
 
 function processBatch(
     array $batch, string $sourceDir, string $nsfwDestDir, bool $dryRun,
-    PDO $pdo, $stmtInsert, $stmtTagInsert, $stmtNsfwLog, $stmtPathExists,
+    PDO $pdo, $stmtInsert, $stmtTagInsert, $stmtMappingInsert, $stmtNsfwLog, $stmtPathExists,
     array $nsfwPatterns, array $nsfwAllowlist,
-    int &$indexed, int &$skipped, int &$nsfwCount
+    int &$indexed, int &$skipped, int &$nsfwCount,
+    array &$tagCache
 ): int {
+
 
     $processed = 0;
 
@@ -515,7 +526,21 @@ function processBatch(
         // Insert tags
         $tags = extractTags($meta['prompt']);
         foreach ($tags as $tag) {
-            $stmtTagInsert->execute([':image_id' => $imageId, ':tag' => $tag]);
+            if (!isset($tagCache[$tag])) {
+                // 1. Ensure tag exists and get its ID
+                $stmtTagInsert->execute([':tag' => $tag]);
+                $id = $pdo->lastInsertId() ?: $pdo->query("SELECT id FROM tags WHERE name = '" . $pdo->quote($tag) . "'")->fetchColumn();
+                if ($id) {
+                    $tagCache[$tag] = (int)$id;
+                } else {
+                    $tagCache[$tag] = null;
+                }
+            }
+
+            $tagId = $tagCache[$tag] ?? null;
+            if ($tagId) {
+                $stmtMappingInsert->execute([':image_id' => $imageId, ':tag_id' => $tagId]);
+            }
         }
 
         // Handle NSFW move

@@ -9,3 +9,6 @@
 /thumbnails/.gitkeep
 /tests/source_images/*
 /thumbs/*
+debug_*.php
+.phpunit.result.cache
+moves.log

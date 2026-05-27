@@ -95,7 +95,11 @@ $stmtInsert = $pdo->prepare("
 ");
 
 $stmtInsertTags = $pdo->prepare("
-    INSERT INTO image_tags (image_id, tag) VALUES (:image_id, :tag)
+    INSERT INTO tags (name) VALUES (:tag) ON DUPLICATE KEY UPDATE name = VALUES(name)
+");
+
+$stmtMappingInsert = $pdo->prepare("
+    INSERT IGNORE INTO image_tag_mapping (image_id, tag_id) VALUES (:image_id, :tag_id)
 ");
 
 $stmtInsertMove = $pdo->prepare("
@@ -176,10 +180,13 @@ foreach ($iterator as $file) {
         if (!empty($meta['prompt'])) {
             $tags = $indexer->extractTags($meta['prompt']);
             foreach ($tags as $tag) {
-                $stmtInsertTags->execute([':image_id' => $imageId, ':tag' => $tag]);
+                $stmtInsertTags->execute([':tag' => $tag]);
+                $tagId = $pdo->lastInsertId() ?: $pdo->query("SELECT id FROM tags WHERE name = '" . $pdo->quote($tag) . "'")->fetchColumn();
+                if ($tagId) {
+                    $stmtMappingInsert->execute([':image_id' => $imageId, ':tag_id' => (int)$tagId]);
+                }
             }
         }
-
     } catch (Exception $e) {
         $stats['errors']++;
         if ($stats['errors'] <= 20) {
