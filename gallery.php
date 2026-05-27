@@ -64,12 +64,13 @@ if ($minHeight > 0) {
 $whereClause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
 // Sort
-$orderBy = 'indexed_at DESC';
-switch ($sort) {
-    case 'oldest': $orderBy = 'indexed_at ASC'; break;
-    case 'seed':   $orderBy = 'seed ASC'; break;
-    case 'width':  $orderBy = 'width DESC, height DESC'; break;
-}
+$allowedSorts = [
+    'newest' => 'indexed_at DESC',
+    'oldest' => 'indexed_at ASC',
+    'seed'   => 'seed ASC',
+    'width'  => 'width DESC, height DESC',
+];
+$orderBy = $allowedSorts[$sort] ?? $allowedSorts['newest'];
 
 // ---- Count ----
 $countSql = "SELECT COUNT(*) FROM images i {$whereClause}";

@@ -110,7 +110,7 @@ class IndexerTest extends TestCase
 
     public function testLoadPatternList(): void
     {
-        $patterns = $this->indexer->loadPatternList(__DIR__ . '/../test_data/data.json');
+        $patterns = $this->indexer->loadPatternList(__DIR__ . '/../../nsfw_patterns.txt');
         $this->assertIsArray($patterns);
         $this->assertNotEmpty($patterns);
     }

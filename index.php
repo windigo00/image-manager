@@ -257,8 +257,34 @@ function parsePngMetadata(string $filePath, \AI\ImageManager\Indexer $indexer): 
                 if ($nullPos !== false) {
                     $keyword = substr($chunkData, 0, $nullPos);
                     $textData = substr($chunkData, $nullPos + 1);
-                    if ($keyword === 'parameters') {
+                    if (strtolower($keyword) === 'parameters') {
                         $parsed = $indexer->parseA1111Parameters($textData);
+                    }
+                    if ($parsed === null) {
+                        foreach (PROMPT_KEYS as $key) {
+                            if (strcasecmp($keyword, $key) === 0) {
+                                $parsed = ['prompt' => $textData];
+                                break;
+                            }
+                        }
+                    }
+                    if ($parsed === null) {
+                        foreach (NEGPROMPT_KEYS as $key) {
+                            if (strcasecmp($keyword, $key) === 0) {
+                                if ($parsed === null) $parsed = [];
+                                $parsed['negative_prompt'] = $textData;
+                                break;
+                            }
+                        }
+                    }
+                    if ($parsed === null) {
+                        foreach (MODEL_KEYS as $key) {
+                            if (strcasecmp($keyword, $key) === 0) {
+                                if ($parsed === null) $parsed = [];
+                                $parsed['model'] = $textData;
+                                break;
+                            }
+                        }
                     }
                 }
             } elseif ($chunkType === 'iTXt') {
@@ -276,8 +302,34 @@ function parsePngMetadata(string $filePath, \AI\ImageManager\Indexer $indexer): 
                     if ($translatedEnd === false) continue;
                     $pos = $translatedEnd + 1;
                     $textData = substr($rest, $pos);
-                    if ($keyword === 'parameters') {
+                    if (strtolower($keyword) === 'parameters') {
                         $parsed = $indexer->parseA1111Parameters($textData);
+                    }
+                    if ($parsed === null) {
+                        foreach (PROMPT_KEYS as $key) {
+                            if (strcasecmp($keyword, $key) === 0) {
+                                $parsed = ['prompt' => $textData];
+                                break;
+                            }
+                        }
+                    }
+                    if ($parsed === null) {
+                        foreach (NEGPROMPT_KEYS as $key) {
+                            if (strcasecmp($keyword, $key) === 0) {
+                                if ($parsed === null) $parsed = [];
+                                $parsed['negative_prompt'] = $textData;
+                                break;
+                            }
+                        }
+                    }
+                    if ($parsed === null) {
+                        foreach (MODEL_KEYS as $key) {
+                            if (strcasecmp($keyword, $key) === 0) {
+                                if ($parsed === null) $parsed = [];
+                                $parsed['model'] = $textData;
+                                break;
+                            }
+                        }
                     }
                 }
             }

@@ -74,84 +74,88 @@ $skipped   = 0;
 $nsfwCount = 0;
 $batch     = [];
 
-$pdo->beginTransaction();
+$stmtInsert = $pdo->prepare("
+    INSERT INTO images (
+        file_path, file_name, file_size, width, height,
+        prompt, negative_prompt, model, seed, steps, cfg_scale, sampler,
+        nsfw_flag, nsfw_reason, nsfw_score, indexed_at
+    ) VALUES (
+        :fp, :fn, :fs, :w, :h,
+        :prompt, :negprompt, :model, :seed, :steps, :cfg, :sampler,
+        :nsfw, :nsfwr, :nsfws, NOW()
+    )
+    ON DUPLICATE KEY UPDATE
+        file_size       = VALUES(file_size),
+        width           = VALUES(width),
+        height          = VALUES(height),
+        prompt          = VALUES(prompt),
+        negative_prompt = VALUES(negative_prompt),
+        model           = VALUES(model),
+        seed            = VALUES(seed),
+        steps           = VALUES(steps),
+        cfg_scale       = VALUES(cfg_scale),
+        sampler         = VALUES(sampler),
+        nsfw_flag       = VALUES(nsfw_flag),
+        nsfw_reason     = VALUES(nsfw_reason),
+        nsfw_score      = VALUES(nsfw_score),
+        indexed_at      = VALUES(indexed_at)
+    ");
 
-try {
-    $stmtInsert = $pdo->prepare("
-        INSERT INTO images (
-            file_path, file_name, file_size, width, height,
-            prompt, negative_prompt, model, seed, steps, cfg_scale, sampler,
-            nsfw_flag, nsfw_reason, nsfw_score, indexed_at
-        ) VALUES (
-            :fp, :fn, :fs, :w, :h,
-            :prompt, :negprompt, :model, :seed, :steps, :cfg, :sampler,
-            :nsfw, :nsfwr, :nsfws, NOW()
-        )
-        ON DUPLICATE KEY UPDATE
-            file_size       = VALUES(file_size),
-            width           = VALUES(width),
-            height          = VALUES(height),
-            prompt          = VALUES(prompt),
-            negative_prompt = VALUES(negative_prompt),
-            model           = VALUES(model),
-            seed            = VALUES(seed),
-            steps           = VALUES(steps),
-            cfg_scale       = VALUES(cfg_scale),
-            sampler         = VALUES(sampler),
-            nsfw_flag       = VALUES(nsfw_flag),
-            nsfw_reason     = VALUES(nsfw_reason),
-            nsfw_score      = VALUES(nsfw_score),
-            indexed_at      = VALUES(indexed_at)
-        ");
+$stmtTagInsert = $pdo->prepare("
+    INSERT INTO image_tags (image_id, tag)
+    VALUES (:image_id, :tag)
+    ON DUPLICATE KEY UPDATE tag = VALUES(tag)
+    ");
 
-    $stmtTagInsert = $pdo->prepare("
-        INSERT INTO image_tags (image_id, tag)
-        VALUES (:image_id, :tag)
-        ON DUPLICATE KEY UPDATE tag = VALUES(tag)
-        ");
+$stmtNsfwLog = $pdo->prepare("
+    INSERT INTO nsfw_moves (image_id, source_path, dest_path, status, created_at)
+    VALUES (:image_id, :src, :dst, :status, NOW())
+    ");
 
-    $stmtNsfwLog = $pdo->prepare("
-        INSERT INTO nsfw_moves (image_id, source_path, dest_path, status, created_at)
-        VALUES (:image_id, :src, :dst, :status, NOW())
-        ");
+$stmtPathExists = $pdo->prepare("SELECT id FROM images WHERE file_path = :fp LIMIT 1");
 
-    $stmtPathExists = $pdo->prepare("SELECT id FROM images WHERE file_path = :fp LIMIT 1");
+foreach ($imageFiles as $idx => $filePath) {
+    $batch[] = $filePath;
 
-    foreach ($imageFiles as $idx => $filePath) {
-        $batch[] = $filePath;
-
-        if (count($batch) >= INDEX_BATCH_SIZE) {
+    if (count($batch) >= INDEX_BATCH_SIZE) {
+        $pdo->beginTransaction();
+        try {
             $processed += processBatch(
                 $batch, $sourceDir, $nsfwDestDir, $dryRun,
                 $pdo, $stmtInsert, $stmtTagInsert, $stmtNsfwLog, $stmtPathExists,
                 $nsfwPatterns, $nsfwAllowlist,
                 $indexed, $skipped, $nsfwCount
             );
-            $batch = [];
+            $pdo->commit();
+        } catch (Exception $e) {
+            $pdo->rollBack();
+            fwrite(STDERR, "\nERROR in batch: " . $e->getMessage() . "\n");
         }
-
-        // Progress every 500 files
-        if (($idx + 1) % 500 === 0 || $idx === $total - 1) {
-            $pct = round(($idx + 1) / $total * 100, 1);
-            fwrite(STDERR, "\r  Progress: {$pct}% ({$idx}/{$total})");
-        }
+        $batch = [];
     }
 
-    // Remaining
-    if ($batch) {
+    // Progress every 500 files
+    if (($idx + 1) % 500 === 0 || $idx === $total - 1) {
+        $pct = round(($idx + 1) / $total * 100, 1);
+        fwrite(STDERR, "\r  Progress: {$pct}% ({$idx}/{$total})");
+    }
+}
+
+// Remaining
+if ($batch) {
+    $pdo->beginTransaction();
+    try {
         $processed += processBatch(
             $batch, $sourceDir, $nsfwDestDir, $dryRun,
             $pdo, $stmtInsert, $stmtTagInsert, $stmtNsfwLog, $stmtPathExists,
             $nsfwPatterns, $nsfwAllowlist,
             $indexed, $skipped, $nsfwCount
         );
+        $pdo->commit();
+    } catch (Exception $e) {
+        $pdo->rollBack();
+        fwrite(STDERR, "\nERROR in final batch: " . $e->getMessage() . "\n");
     }
-
-    $pdo->commit();
-} catch (Exception $e) {
-    $pdo->rollBack();
-    fwrite(STDERR, "\nFATAL: " . $e->getMessage() . "\n");
-    exit(1);
 }
 
 // ---- Summary ----

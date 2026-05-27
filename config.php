@@ -8,7 +8,7 @@ define('DB_HOST', '127.0.0.1');
 define('DB_PORT', 3306);
 define('DB_NAME', 'image_gallery');
 define('DB_USER', 'root');
-define('DB_PASS', '');
+define('DB_PASS', '1111');
 
 // ---- Directories ----
 // Source: where your AI images live (recursively scanned)
@@ -27,10 +27,21 @@ define('INDEX_BATCH_SIZE', 500);
 
 // Images per page in gallery
 define('GALLERY_PAGE_SIZE', 48);
+define('GALLERY_PER_PAGE', 48);
 
 // ---- Server ----
 define('SERVER_HOST', '0.0.0.0');
 define('SERVER_PORT', 8181);
+
+// ---- NSFW ----
+define('NSFW_SENSITIVITY', 'simple');
+
+// ---- Thumbnails ----
+define('THUMB_DIR', __DIR__ . '/thumbs');
+define('THUMB_MAX_DIM', 400);
+
+// ---- Logging ----
+define('MOVES_LOG_FILE', __DIR__ . '/moves.log');
 
 // ---- PNG Metadata Keys (tEXt/iTXt chunk keywords to try) ----
 // Covers Stable Diffusion WebUI, Automatic1111, ComfyUI, Midjourney, etc.

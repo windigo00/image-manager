@@ -37,7 +37,12 @@ if (is_file($cached)) {
 
 if (!is_dir($dir)) mkdir($dir, 0755, true);
 
-$img = @imagecreatefrompng($filePath);
+$img = null;
+$ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+if ($ext === 'png') $img = @imagecreatefrompng($filePath);
+elseif ($ext === 'jpg' || $ext === 'jpeg') $img = @imagecreatefromjpeg($filePath);
+elseif ($ext === 'webp') $img = @imagecreatefromwebp($filePath);
+elseif ($ext === 'bmp') $img = @imagecreatefrombmp($filePath);
 if (!$img) {
     http_response_code(500);
     exit('Cannot decode image');
