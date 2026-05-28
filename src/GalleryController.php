@@ -1,22 +1,23 @@
 <?php
 declare(strict_types=1);
 
-namespace App;
+namespace AI\ImageManager;
 
-class GalleryController
+use AI\ImageManager\Core\HttpRequest;
+
+final class GalleryController
 {
-    private ImageRepository $repository;
-    private ImageService $imageService;
+    public function __construct(
+        private ImageRepository $repository,
+        private ImageService $imageService,
+        private HttpRequest $request,
+    ) {
 
-    public function __construct(ImageRepository $repository, ImageService $imageService)
-    {
-        $this->repository = $repository;
-        $this->imageService = $imageService;
     }
 
     public function handleRequest(): void
     {
-        if ($this->isImageRequest()) {
+        if ($this->request->isImageRequest()) {
             $this->handleImageRequest();
             return;
         }
@@ -24,25 +25,13 @@ class GalleryController
         $this->handleGalleryView();
     }
 
-    private function isImageRequest(): bool
-    {
-        // If id or path is present, it's an image request (thumbnail or full)
-        return isset($_GET['id']) || isset($_GET['path']);
-    }
-
     private function handleImageRequest(): void
     {
         $filePath = '';
-        if (isset($_GET['id'])) {
-            $image = $this->repository->findById((int)$_GET['id']);
-            if ($image) {
-                $filePath = $image['file_path'];
-            }
-        } elseif (isset($_GET['path'])) {
-            $filePath = $_GET['path'];
+        $image = $this->repository->findById($this->request->getImageId());
+        if ($image !== null) {
+            $filePath = $image['file_path'];
         }
-
-        $full = isset($_GET['full']) && $_GET['full'] == '1';
 
         if (!$filePath || !is_file($filePath)) {
             http_response_code(404);
@@ -50,7 +39,7 @@ class GalleryController
             return;
         }
 
-        if ($full) {
+        if ($this->request->getFullImage()) {
             $this->imageService->serveImage($filePath);
         } else {
             $thumbPath = $this->imageService->getThumbnailPath($filePath);
@@ -66,23 +55,21 @@ class GalleryController
     public function handleGalleryView(): void
     {
         // Collect filters from GET
-        $filters = [];
-        if (!empty($_GET['q'])) $filters['q'] = $_GET['q'];
-        if (!empty($_GET['tag'])) $filters['tag'] = $_GET['tag'];
-        if (!empty($_GET['model'])) $filters['model'] = $_GET['model'];
-        if (!empty($_GET['min_width'])) $filters['min_width'] = (int)$_GET['min_width'];
-        if (!empty($_GET['min_height'])) $filters['min_height'] = (int)$_GET['min_height'];
-        if (!empty($_GET['nsfw'])) $filters['nsfw'] = $_GET['nsfw'];
-
-        $sort = $_GET['sort'] ?? 'newest';
-        $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+        $filters = $this->request->getFilters();
+        $sort = $this->request->getSorting();
+        $page = $this->request->getPage();
         $perPage = 48;
         $offset = ($page - 1) * $perPage;
 
-        $images = $this->repository->findMany($filters, $sort, $perPage, $offset);
+        $images = $this->repository->findMany(
+            $filters,
+            $sort,
+            $perPage,
+            $offset,
+        );
         $totalCount = $this->repository->count($filters);
         $totalPages = (int)ceil($totalCount / $perPage);
-        
+
         $models = $this->repository->getModels();
         $tags = $this->repository->getTopTags(40);
 
@@ -106,10 +93,10 @@ class GalleryController
 
     private function renderView(array $data): void
     {
-        // For now, we will just include the original gallery.php content 
+        // For now, we will just include the original gallery.php content
         // but with variables replaced by $data.
         // This is a bit hacky for this refactor, but works for now.
-        $viewFile = __DIR__ . '/../gallery_template.php'; // I'll create this.
+        $viewFile = __DIR__ . '/templates/gallery_template.php'; // I'll create this.
         if (file_exists($viewFile)) {
             extract($data);
             include $viewFile;

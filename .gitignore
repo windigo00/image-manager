@@ -9,6 +9,7 @@
 /thumbnails/.gitkeep
 /tests/source_images/*
 /thumbs/*
-debug_*.php
+/_dev/*
 .phpunit.result.cache
 moves.log
+/nbproject/private/

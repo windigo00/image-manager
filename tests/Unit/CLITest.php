@@ -28,7 +28,7 @@ class CLITest extends TestCase
             $this->markTestSkipped('Test image not found');
         }
 
-        $chunks = readPngTextChunks($filePath);
+        $chunks = \readPngTextChunks($filePath);
         $this->assertIsArray($chunks);
         $this->assertArrayHasKey('parameters', $chunks);
         $this->assertStringContainsString('loving night', $chunks['parameters']);
@@ -41,7 +41,7 @@ class CLITest extends TestCase
             $this->markTestSkipped('Test image not found');
         }
 
-        $chunks = readPngTextChunks($filePath);
+        $chunks = \readPngTextChunks($filePath);
         $meta = [
             'prompt' => '',
             'negative_prompt' => '',
@@ -52,7 +52,7 @@ class CLITest extends TestCase
             'sampler' => '',
         ];
 
-        mergeChunkMeta($chunks, $meta);
+        \mergeChunkMeta($chunks, $meta);
 
         $this->assertStringContainsString('loving night', $meta['prompt']);
         $this->assertStringContainsString('leather', $meta['negative_prompt']);
@@ -66,8 +66,8 @@ class CLITest extends TestCase
     public function testExtractPromptFromTextForgeUI(): void
     {
         $text = "loving night, small human boy, very transcendental
-Negative prompt: leather, latex, (text:1.1), extra hand
-Steps: 20, Sampler: Euler a, Schedule type: Karras, CFG scale: 5.5, Seed: 520649505, Size: 1440x960, Model hash: fa091855ab, Model: loxsFurryLand_v40, Version: f2.0.1v1.10.1";
+    Negative prompt: leather, latex, (text:1.1), extra hand
+    Steps: 20, Sampler: Euler a, Schedule type: Karras, CFG scale: 5.5, Seed: 520649505, Size: 1440x960, Model hash: fa091855ab, Model: loxsFurryLand_v40, Version: f2.0.1v1.10.1";
 
         $meta = [
             'prompt' => '',
@@ -79,7 +79,7 @@ Steps: 20, Sampler: Euler a, Schedule type: Karras, CFG scale: 5.5, Seed: 520649
             'sampler' => '',
         ];
 
-        extractPromptFromText($text, $meta);
+        \extractPromptFromText($text, $meta);
 
         $this->assertStringContainsString('loving night', $meta['prompt']);
         $this->assertStringContainsString('leather', $meta['negative_prompt']);
@@ -93,12 +93,12 @@ Steps: 20, Sampler: Euler a, Schedule type: Karras, CFG scale: 5.5, Seed: 520649
     public function testExtractPromptFromTextVanillaA1111(): void
     {
         $text = "Prompt: a beautiful sunset, golden hour
-Negative prompt: ugly, blurry
-Model: sd_xl_base_v1
-Steps: 30
-CFG scale: 7.5
-Sampler: DPM++ 2M Karras
-Seed: 12345678";
+    Negative prompt: ugly, blurry
+    Model: sd_xl_base_v1
+    Steps: 30
+    CFG scale: 7.5
+    Sampler: DPM++ 2M Karras
+    Seed: 12345678";
 
         $meta = [
             'prompt' => '',
@@ -110,7 +110,7 @@ Seed: 12345678";
             'sampler' => '',
         ];
 
-        extractPromptFromText($text, $meta);
+        \extractPromptFromText($text, $meta);
 
         $this->assertStringContainsString('beautiful sunset', $meta['prompt']);
         $this->assertStringContainsString('ugly', $meta['negative_prompt']);

@@ -15,4 +15,5 @@ echo  Press Ctrl+C to stop the server
 echo ========================================
 echo.
 
-php -S localhost:%PORT% gallery.php
+cd /d "%~dp0..\web"
+php -S localhost:%PORT%

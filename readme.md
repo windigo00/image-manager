@@ -21,7 +21,7 @@ run_gallery.bat	One-click launch
 1. Edit config.php — set $scanDir (your images folder), $nsfwDir, $dbFile, $nsfwMoveEnabled
 2. Run schema — php -r "include 'config.php'; \$pdo->exec(file_get_contents('schema.sql'));"
 3. Index images — php index_cli.php (or open http://localhost:8080/index.php in browser)
-4. Launch gallery — double-click run_gallery.bat or php -S localhost:8080 gallery.php
+4. Launch gallery — double-click run_gallery.bat or php -S localhost:8080
 
 ## Gallery Features
 - Full-text prompt search

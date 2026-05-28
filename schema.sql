@@ -36,7 +36,7 @@ ALTER TABLE images ADD FULLTEXT INDEX ft_prompt (prompt);
 CREATE TABLE IF NOT EXISTS tags (
   id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name            VARCHAR(255) NOT NULL UNIQUE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Mapping table for images and tags
 CREATE TABLE IF NOT EXISTS image_tag_mapping (
@@ -52,36 +52,6 @@ CREATE TABLE IF NOT EXISTS image_tag_mapping (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- NSFW move log
-CREATE TABLE IF NOT EXISTS nsfw_moves (
-  id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  image_id        BIGINT UNSIGNED DEFAULT NULL,
-  source_path     VARCHAR(2048) NOT NULL,
-  dest_path       VARCHAR(2048) NOT NULL,
-  status          ENUM('dry-run','moved','failed') NOT NULL DEFAULT 'dry-run',
-  created_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_status (status),
-  CONSTRAINT fk_nsfw_moves_image
-    FOREIGN KEY (image_id) REFERENCES images(id)
-    ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-
--- Fulltext index on prompt for search
-ALTER TABLE images ADD FULLTEXT INDEX ft_prompt (prompt);
-
--- Tags extracted from prompt
-CREATE TABLE IF NOT EXISTS image_tags (
-  id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  image_id        BIGINT UNSIGNED NOT NULL,
-  tag             VARCHAR(255) NOT NULL,
-  KEY idx_tag (tag),
-  KEY idx_image_id (image_id),
-  CONSTRAINT fk_image_tags_image
-    FOREIGN KEY (image_id) REFERENCES images(id)
-    ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- NSFW move log (dry-run or executed moves)
 CREATE TABLE IF NOT EXISTS nsfw_moves (
   id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   image_id        BIGINT UNSIGNED DEFAULT NULL,
