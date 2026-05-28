@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /*
@@ -19,40 +20,61 @@ if (php_sapi_name() !== 'cli') {
     return;
 }
 
+use AI\ImageManager\ImageRepository;
+use AI\ImageManager\Core\MetadataReader;
+use AI\ImageManager\Core\NsfwDetector;
+use AI\ImageManager\Core\TagExtractor;
+use AI\ImageManager\Services\ConfigurationService;
+use AI\ImageManager\Services\DbConnectionService;
+use AI\ImageManager\Services\ImageIndexerService;
+
 require_once __DIR__ . '/../src/bootstrap.php';
+
+$config = ConfigurationService::getInstance();
+$indexer = new ImageIndexerService(
+    new ImageRepository(DbConnectionService::getDb()),
+    new NsfwDetector($patterns, $allowlist),
+    new TagExtractor(),
+    new MetadataReader(),
+);
+$repo = $indexer->getRepo();
+//require_once 'src/image_indexer_helpers.php';
+//$nsfwPatterns = loadNsfwPatterns();
+//$nsfwAllowlist = loadNsfwAllowlist();
 
 // ---- CLI Argument Parsing ----
 $opts = [
-    'dry-run'       => false,
+    'dry-run' => false,
     'execute-moves' => false,
-    'rescan'        => false,
-    'source'        => IMAGE_SOURCE_DIR,
-    'nsfw-dir'      => NSFW_DEST_DIR,
+    'rescan' => false,
+    'source' => $config->getSourceDirectory(),
+    'nsfw-dir' => $config->getNsfwDestDirectory(),
 ];
 
 foreach ($argv as $i => $arg) {
     switch ($arg) {
-        case '--dry-run':       $opts['dry-run'] = true; break;
-        case '--execute-moves': $opts['execute-moves'] = true; break;
-        case '--rescan':        $opts['rescan'] = true; break;
-        case '--source':        $opts['source'] = $argv[++$i]; break;
-        case '--nsfw-dir':      $opts['nsfw-dir'] = $argv[++$i]; break;
+        case '--dry-run': $opts['dry-run'] = true;
+            break;
+        case '--execute-moves': $opts['execute-moves'] = true;
+            break;
+        case '--rescan': $opts['rescan'] = true;
+            break;
+        case '--source': $opts['source'] = $argv[++$i];
+            break;
+        case '--nsfw-dir': $opts['nsfw-dir'] = $argv[++$i];
+            break;
     }
 }
 
-$sourceDir    = rtrim($opts['source'], '/\\');
-$nsfwDestDir  = rtrim($opts['nsfw-dir'], '/\\');
-$dryRun       = $opts['dry-run'] || NSFW_DRY_RUN;
+$sourceDir = rtrim($opts['source'], '/\\');
+$nsfwDestDir = rtrim($opts['nsfw-dir'], '/\\');
+$dryRun = $opts['dry-run'] || $config->isNsfwDryRun();
 
 if ($opts['execute-moves']) {
     executePendingMoves();
     exit(0);
 }
 
-require_once 'src/image_indexer_helpers.php';
-$pdo = getDb();
-$nsfwPatterns = loadNsfwPatterns();
-$nsfwAllowlist = loadNsfwAllowlist();
 
 if (!is_dir($sourceDir)) {
     fwrite(STDERR, "ERROR: Source directory does not exist: $sourceDir\n");
@@ -74,75 +96,37 @@ if ($total === 0) {
 
 // ---- Process ----
 $processed = 0;
-$indexed   = 0;
-$skipped   = 0;
+$indexed = 0;
+$skipped = 0;
 $nsfwCount = 0;
-$batch     = [];
-
-$stmtInsert = $pdo->prepare("
-    INSERT INTO images (
-        file_path, file_name, file_size, width, height,
-        prompt, negative_prompt, model, seed, steps, cfg_scale, sampler,
-        nsfw_flag, nsfw_reason, nsfw_score, indexed_at
-    ) VALUES (
-        :fp, :fn, :fs, :w, :h,
-        :prompt, :negprompt, :model, :seed, :steps, :cfg, :sampler,
-        :nsfw, :nsfwr, :nsfws, NOW()
-    )
-    ON DUPLICATE KEY UPDATE
-        file_size       = VALUES(file_size),
-        width           = VALUES(width),
-        height          = VALUES(height),
-        prompt          = VALUES(prompt),
-        negative_prompt = VALUES(negative_prompt),
-        model           = VALUES(model),
-        seed            = VALUES(seed),
-        steps           = VALUES(steps),
-        cfg_scale       = VALUES(cfg_scale),
-        sampler         = VALUES(sampler),
-        nsfw_flag       = VALUES(nsfw_flag),
-        nsfw_reason     = VALUES(nsfw_reason),
-        nsfw_score      = VALUES(nsfw_score),
-        indexed_at      = VALUES(indexed_at)
-    ");
-
-$stmtTagInsert = $pdo->prepare("
-    INSERT INTO tags (name)
-    VALUES (:tag)
-    ON DUPLICATE KEY UPDATE name = VALUES(name)
-    ");
-
-$stmtMappingInsert = $pdo->prepare("
-    INSERT IGNORE INTO image_tag_mapping (image_id, tag_id)
-    VALUES (:image_id, :tag_id)
-    ");
-
-$stmtNsfwLog = $pdo->prepare("
-    INSERT INTO nsfw_moves (image_id, source_path, dest_path, status, created_at)
-    VALUES (:image_id, :src, :dst, :status, NOW())
-    ");
-
-$stmtPathExists = $pdo->prepare("SELECT id FROM images WHERE file_path = :fp LIMIT 1");
+$batch = [];
+$batchSize = $config->getIndexBatchSize();
 
 $tagCache = []; // Cache for tag IDs to avoid repeated SELECTs
 
 foreach ($imageFiles as $idx => $filePath) {
     $batch[] = $filePath;
 
-    if (count($batch) >= INDEX_BATCH_SIZE) {
-        $pdo->beginTransaction();
+    if (count($batch) >= $batchSize) {
+        $repo->beginTransaction();
         try {
-                $processed += processBatch(
-                    $batch, $sourceDir, $nsfwDestDir, $dryRun,
-                    $pdo, $stmtInsert, $stmtTagInsert, $stmtMappingInsert, $stmtNsfwLog, $stmtPathExists,
-                    $nsfwPatterns, $nsfwAllowlist,
-                    $indexed, $skipped, $nsfwCount,
-                    $tagCache
-                );
-            $pdo->commit();
+            $processed += $indexed->processBatch(
+                $batch,
+                $sourceDir,
+                $nsfwDestDir,
+                $dryRun,
+                $repo,
+                $nsfwPatterns,
+                $nsfwAllowlist,
+                $indexed,
+                $skipped,
+                $nsfwCount,
+                $tagCache,
+            );
+            $repo->commit();
         } catch (Exception $e) {
 
-            $pdo->rollBack();
+            $repo->rollBack();
             fwrite(STDERR, "\nERROR in batch: " . $e->getMessage() . "\n");
         }
         $batch = [];
@@ -157,18 +141,29 @@ foreach ($imageFiles as $idx => $filePath) {
 
 // Remaining
 if ($batch) {
-    $pdo->beginTransaction();
+    $repo->beginTransaction();
     try {
         $processed += processBatch(
-            $batch, $sourceDir, $nsfwDestDir, $dryRun,
-            $pdo, $stmtInsert, $stmtTagInsert, $stmtMappingInsert, $stmtNsfwLog, $stmtPathExists,
-            $nsfwPatterns, $nsfwAllowlist,
-            $indexed, $skipped, $nsfwCount,
-            $tagCache
+            $batch,
+            $sourceDir,
+            $nsfwDestDir,
+            $dryRun,
+            $repo,
+            $stmtInsert,
+            $stmtTagInsert,
+            $stmtMappingInsert,
+            $stmtNsfwLog,
+            $stmtPathExists,
+            $nsfwPatterns,
+            $nsfwAllowlist,
+            $indexed,
+            $skipped,
+            $nsfwCount,
+            $tagCache,
         );
-        $pdo->commit();
+        $repo->commit();
     } catch (Exception $e) {
-        $pdo->rollBack();
+        $repo->rollBack();
         fwrite(STDERR, "\nERROR in final batch: " . $e->getMessage() . "\n");
     }
 }

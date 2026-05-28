@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 namespace AI\ImageManager\Services;
 
-/**
- * @method static string getDbUser()
- * @method static string getDbPassword()
- * @method static string getDbConfig()
- * @method static string getThumbnailDirectory()
- * @method static int getThumbnailMaximalDimension()
- */
 final class ConfigurationService
 {
     private static self $instance;
@@ -88,51 +81,52 @@ final class ConfigurationService
         return self::$instance;
     }
 
-    /**
-     * @param string $name
-     * @param array<string, string> $arguments
-     *
-     * @return string|int|array<string>
-     */
-    public static function __callStatic(string $name, array $arguments)
-    {
-        $inst = self::getInstance();
-        $privateName = $name . 'Private';
-        if (!method_exists($inst, $privateName)) {
-            throw new Exception("Method {$name} not supported");
-        }
-        if (count($arguments) > 0) {
-            throw new Exception('Calls with arguments are not supported not supported');
-        }
-        return $inst->$privateName();
-    }
-
     // --------------------- Database ---------------------------------
 
-    public function getDbUserPrivate(): string
+    public function getDbUser(): string
     {
         return $this->DB_USER;
     }
 
-    public function getDbPasswordPrivate(): string
+    public function getDbPassword(): string
     {
         return $this->DB_PASS;
     }
 
-    public function getDbConfigPrivate(): string
+    public function getDbConfig(): string
     {
         return "mysql:host={$this->DB_HOST};port={$this->DB_PORT};dbname={$this->DB_NAME};charset=utf8mb4";
     }
 
     // ------------------ Image Service -------------------------------
 
-    public function getThumbnailDirectoryPrivate(): string
+    public function getSourceDirectory(): string
+    {
+        return $this->IMAGE_SOURCE_DIR;
+    }
+
+    public function getNsfwDestDirectory(): string
+    {
+        return $this->NSFW_DEST_DIR;
+    }
+
+    public function isNsfwDryRun(): bool
+    {
+        return intval($this->NSFW_DRY_RUN) === 1;
+    }
+
+    public function getThumbnailDirectory(): string
     {
         return $this->THUMB_DIR;
     }
 
-    public function getThumbnailMaximalDimensionPrivate(): int
+    public function getThumbnailMaximalDimension(): int
     {
         return intval($this->THUMB_MAX_DIM);
+    }
+
+    public function getIndexBatchSize(): int
+    {
+        return intval($this->INDEX_BATCH_SIZE);
     }
 }

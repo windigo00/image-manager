@@ -4,19 +4,16 @@ declare(strict_types=1);
 
 namespace AI\ImageManager\Core;
 
-class NsfwDetector
+final class NsfwDetector
 {
-    private array $patterns;
-    private array $allowlist;
-
     /**
      * @param array<string> $patterns Regex patterns to flag content.
      * @param array<string> $allowlist Patterns that, if matched, indicate safe content.
      */
-    public function __construct(array $patterns, array $allowlist)
-    {
-        $this->patterns = $patterns;
-        $this->allowlist = $allowlist;
+    public function __construct(
+        private array $patterns,
+        private array $allowlist,
+    ) {
     }
 
     /**
@@ -53,7 +50,7 @@ class NsfwDetector
                 }
                 // We can stop at the first match to keep it efficient, or continue for score.
                 // The original code had a break here but commented about a threshold.
-                // I'll implement it such that it continues to find more matches if we want a score, 
+                // I'll implement it such that it continues to find more matches if we want a score,
                 // but breaks after one for simple flag detection as per original logic.
             }
         }

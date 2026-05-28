@@ -35,7 +35,8 @@ ALTER TABLE images ADD FULLTEXT INDEX ft_prompt (prompt);
 -- Normalized Tags table
 CREATE TABLE IF NOT EXISTS tags (
   id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  name            VARCHAR(255) NOT NULL UNIQUE
+  name            VARCHAR(255) NOT NULL UNIQUE,
+  nsfw_flag       TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Mapping table for images and tags
