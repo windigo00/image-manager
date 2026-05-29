@@ -20,27 +20,24 @@ if (php_sapi_name() !== 'cli') {
     return;
 }
 
-use AI\ImageManager\ImageRepository;
 use AI\ImageManager\Core\MetadataReader;
 use AI\ImageManager\Core\NsfwDetector;
 use AI\ImageManager\Core\TagExtractor;
 use AI\ImageManager\Services\ConfigurationService;
 use AI\ImageManager\Services\DbConnectionService;
 use AI\ImageManager\Services\ImageIndexerService;
+use AI\ImageManager\Services\ImageRepository;
 
 require_once __DIR__ . '/../src/bootstrap.php';
 
 $config = ConfigurationService::getInstance();
 $indexer = new ImageIndexerService(
     new ImageRepository(DbConnectionService::getDb()),
+    new MetadataReader(),
     new NsfwDetector($config),
     new TagExtractor(),
-    new MetadataReader(),
 );
 $repo = $indexer->getRepo();
-//require_once 'src/image_indexer_helpers.php';
-//$nsfwPatterns = loadNsfwPatterns();
-//$nsfwAllowlist = loadNsfwAllowlist();
 
 // ---- CLI Argument Parsing ----
 $opts = [
@@ -71,7 +68,7 @@ $nsfwDestDir = rtrim($opts['nsfw-dir'], '/\\');
 $dryRun = $opts['dry-run'] || $config->isNsfwDryRun();
 
 if ($opts['execute-moves']) {
-    executePendingMoves();
+    $indexer->executePendingMoves();
     exit(0);
 }
 
@@ -81,11 +78,11 @@ if (!is_dir($sourceDir)) {
     exit(1);
 }
 
-ensureNsfwDirExists($nsfwDestDir);
+$indexer->ensureNsfwDirExists($nsfwDestDir);
 
 // ---- Collect Image Files ----
 fwrite(STDERR, "Scanning: {$sourceDir}\n");
-$imageFiles = collectImageFiles($sourceDir);
+$imageFiles = $indexer->collectImageFiles($sourceDir);
 $total = count($imageFiles);
 fwrite(STDERR, "Found {$total} image files.\n\n");
 
@@ -110,12 +107,16 @@ foreach ($imageFiles as $idx => $filePath) {
     if (count($batch) >= $batchSize) {
         $repo->beginTransaction();
         try {
-            $processed += $indexer->processBatch(
+            $batchStats = $indexer->processBatch(
                 $batch,
                 $sourceDir,
                 $nsfwDestDir,
                 $dryRun,
             );
+            $processed += $batchStats['processed'];
+            $indexed += $batchStats['indexed'];
+            $skipped += $batchStats['skipped'];
+            $nsfwCount += $batchStats['nsfwCount'];
             $repo->commit();
         } catch (Exception $e) {
 
@@ -136,12 +137,16 @@ foreach ($imageFiles as $idx => $filePath) {
 if ($batch) {
     $repo->beginTransaction();
     try {
-        $processed += processBatch(
+        $batchStats = $indexer->processBatch(
             $batch,
             $sourceDir,
             $nsfwDestDir,
             $dryRun,
         );
+        $processed += $batchStats['processed'];
+        $indexed += $batchStats['indexed'];
+        $skipped += $batchStats['skipped'];
+        $nsfwCount += $batchStats['nsfwCount'];
         $repo->commit();
     } catch (Exception $e) {
         $repo->rollBack();

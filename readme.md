@@ -7,21 +7,19 @@ code for A1111: `c:\Ai\Forge`
 ## Project Structure
 
 File	Purpose
-config.php	DB connection, paths, settings
+config.env	DB connection, paths, settings
 schema.sql	SQLite schema (run once)
-index_cli.php	Indexing script (CLI, resumable)
-index.php	Indexing script (web UI)
-gallery.php	Image gallery with search/filter
-thumb.php	Thumbnail serving endpoint
+bin/indexer.php	Indexing script (CLI, resumable)
+web/gallery.php	Image gallery with search/filter
 nsfw_patterns.txt	NSFW keyword list (editable)
 nsfw_allowlist.txt	False-positive override (editable)
-run_gallery.bat	One-click launch
+bin/run_gallery.bat	One-click launch
 
 ## How to Use
-1. Edit config.php — set $scanDir (your images folder), $nsfwDir, $dbFile, $nsfwMoveEnabled
-2. Run schema — php -r "include 'config.php'; \$pdo->exec(file_get_contents('schema.sql'));"
-3. Index images — php index_cli.php (or open http://localhost:8080/index.php in browser)
-4. Launch gallery — double-click run_gallery.bat or php -S localhost:8080
+1. Edit `config.env`
+2. Run schema — `php -r "include 'config.php'; \$pdo->exec(file_get_contents('schema.sql'));"` once.
+3. Index images — `php .\bin\indexer.php [--source IMAGE_SOURCE_DIR]`
+4. Launch gallery — double-click `run_gallery.bat` or `php -S localhost:8080` in `/web` directory.
 
 ## Gallery Features
 - Full-text prompt search

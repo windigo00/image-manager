@@ -16,6 +16,8 @@ final class ImageRepository
     private PDOStatement $stmtMappingInsert;
     private PDOStatement $stmtNsfwLog;
     private PDOStatement $stmtImagePathUpdate;
+    private PDOStatement $stmtUpdateMoveStatus;
+    private PDOStatement $stmtUpdateMoveImgPath;
 
     public function __construct(PDO $pdo)
     {
@@ -68,6 +70,7 @@ final class ImageRepository
             ");
 
         $this->stmtImagePathUpdate = $this->pdo->prepare("UPDATE images SET file_path = :new_fp WHERE id = :id");
+        $this->stmtUpdateMoveStatus = $this->pdo->prepare("UPDATE nsfw_moves SET status = 'moved' WHERE id = :id");
     }
 
     /**
@@ -258,30 +261,45 @@ final class ImageRepository
     public function insertOrUpdateTag(string $tag): int
     {
         $this->stmtTagInsert->execute([':tag' => $tag]);
-        return (int) $this->pdo->query("SELECT id FROM tags WHERE name = '" . $this->pdo->quote($tag) . "'")->fetchColumn();
+        $stmt = $this->pdo->prepare("SELECT id FROM tags WHERE name = ?");
+        $stmt->execute([$tag]);
+        return (int) $stmt->fetchColumn();
     }
 
-    public function linkImageTag(int $imageId, int $tagId): bool
+    public function linkImageTag(int $imageId, int $tagId): void
     {
         $this->stmtMappingInsert->execute([':image_id' => $imageId, ':tag_id' => $tagId]);
     }
 
-    public function insertNsfwImageMove(int $imageId, string $filePath, string $destPath, string $status): bool
+    public function insertNsfwImageMove(int $imageId, string $filePath, string $destPath, string $status): void
     {
         $this->stmtNsfwLog->execute([':image_id' => $imageId, ':src' => $filePath, ':dst' => $destPath, ':status' => $status]);
     }
 
-    public function updateImagePath(int $imageId, string $destPath): bool
+    public function updateImagePath(int $imageId, string $destPath): void
     {
         $this->stmtImagePathUpdate->execute([':new_fp' => $destPath, ':id' => $imageId]);
     }
-
-
 
     public function imagePathExists(string $filePath): bool
     {
         $this->stmtPathExists->execute([':fp' => $filePath]);
         return intval($this->stmtPathExists->fetchColumn()) > 0;
+    }
+
+    public function getPendingMoves() : array
+    {
+        $stmt = $this->pdo->query("
+            SELECT id, image_id, source_path, dest_path
+            FROM nsfw_moves
+            WHERE status = 'dry-run'
+        ");
+        return $stmt->fetchAll();
+    }
+
+    public function updateMoveStatus(int $id) : void
+    {
+        $this->stmtUpdateMoveStatus->execute([':id' => $id]);
     }
 
     public function beginTransaction(): void

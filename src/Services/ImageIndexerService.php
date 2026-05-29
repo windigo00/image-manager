@@ -8,6 +8,8 @@ use AI\ImageManager\Core\MetadataReader;
 use AI\ImageManager\Core\NsfwDetector;
 use AI\ImageManager\Core\TagExtractor;
 use Exception;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 final class ImageIndexerService
 {
@@ -41,7 +43,7 @@ final class ImageIndexerService
 
         foreach ($batch as $filePath) {
             try {
-                if ($this->repo->imagePathExists()) {
+                if ($this->repo->imagePathExists($filePath)) {
                     $stats['skipped']++;
                     continue;
                 }
@@ -53,16 +55,16 @@ final class ImageIndexerService
                 $imageId = $this->repo->insertImage(
                     $filePath,
                     $fsize,
-                    $meta["width"],
-                    $meta["height"],
+                    intval($meta["width"]),
+                    intval($meta["height"]),
                     $meta["prompt"],
                     $meta["negative_prompt"],
                     $meta["model"],
-                    $meta["seed"] !== null ? (int)$meta["seed"] : null,
-                    $meta["steps"] !== null ? (int)$meta["steps"] : null,
-                    $meta["cfg_scale"] !== null ? (float)$meta["cfg_scale"] : null,
+                    $meta["seed"] !== null ? intval($meta["seed"]) : null,
+                    $meta["steps"] !== null ? intval($meta["steps"]) : null,
+                    $meta["cfg_scale"] !== null ? floatval($meta["cfg_scale"]) : null,
                     $meta["sampler"],
-                    $nsfw["flag"] ? 1 : 0,
+                    boolval($nsfw["flag"]),
                     $nsfw["reason"] ?? null,
                     $nsfw["score"],
                 );
@@ -86,7 +88,7 @@ final class ImageIndexerService
                         $destParent = dirname($destPath);
                         if (!is_dir($destParent)) mkdir($destParent, 0755, true);
                         if (@rename($filePath, $destPath)) {
-                            $this->repo->updateImagePath($destPath,);
+                            $this->repo->updateImagePath($imageId, $destPath);
                             $this->repo->insertNsfwImageMove($imageId, $filePath, $destPath,  'moved');
                         } else {
                             $this->repo->insertNsfwImageMove($imageId, $filePath, $destPath, 'failed');
@@ -112,5 +114,75 @@ final class ImageIndexerService
             return $nsfwDestRoot . DIRECTORY_SEPARATOR . $parts[0] . DIRECTORY_SEPARATOR . end($parts);
         }
         return $nsfwDestRoot . DIRECTORY_SEPARATOR . end($parts);
+    }
+
+    public function ensureNsfwDirExists(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+    }
+
+    /**
+     * @return array<string>
+     */
+    public function collectImageFiles(string $dir): array
+    {
+        $files = [];
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator(
+                $dir,
+                RecursiveDirectoryIterator::SKIP_DOTS,
+            )
+        );
+
+        foreach ($iterator as $file) {
+            $ext = strtolower($file->getExtension());
+            if (in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'bmp'])) {
+                $files[] = $file->getPathname();
+            }
+        }
+
+        return $files;
+    }
+
+    public function executePendingMoves(): void
+    {
+        $moves = $this->repo->getPendingMoves();
+        if (!$moves) {
+            fwrite(STDERR, "No pending NSFW moves to execute.\n");
+            exit(0);
+        }
+
+        fwrite(STDERR, sprintf("Executing %d pending NSFW moves...\n", count($moves)));
+        $ok = 0;
+        $fail = 0;
+
+        foreach ($moves as $move) {
+            if (!file_exists($move['source_path'])) {
+                fwrite(STDERR, sprintf("  SKIP (missing): %s\n", $move['source_path']));
+                $fail++;
+                continue;
+            }
+
+            $destParent = dirname($move['dest_path']);
+            if (!is_dir($destParent)) {
+                mkdir($destParent, 0755, true);
+            }
+
+            if (@rename($move['source_path'], $move['dest_path'])) {
+                $this->repo->updateMoveStatus($move['id']);
+
+                if ($move['image_id']) {
+                    $this->repo->updateImagePath($move['image_id'], $move['dest_path']);
+                }
+                $ok++;
+            } else {
+                fwrite(STDERR, sprintf("  FAIL: %s -> %s\n", $move['source_path'], $move['dest_path']));
+                $fail++;
+            }
+        }
+
+        fwrite(STDERR, sprintf("\nDone. Moved: %d, Failed: %d\n", $ok, $fail));
     }
 }
