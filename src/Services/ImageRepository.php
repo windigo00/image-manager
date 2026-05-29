@@ -17,7 +17,6 @@ final class ImageRepository
     private PDOStatement $stmtNsfwLog;
     private PDOStatement $stmtImagePathUpdate;
     private PDOStatement $stmtUpdateMoveStatus;
-    private PDOStatement $stmtUpdateMoveImgPath;
 
     public function __construct(PDO $pdo)
     {

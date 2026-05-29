@@ -15,5 +15,8 @@
         "platform": {
             "php": "8.1"
         }
+    },
+    "scripts": {
+        "test": "phpunit --bootstrap tests/bootstrap.php"
     }
 }
