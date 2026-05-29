@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace AI\ImageManager;
+namespace AI\ImageManager\Services;
 
 class ImageService
 {
@@ -53,7 +53,7 @@ class ImageService
         $newH = (int)round($h * $ratio);
 
         $dstImg = imagecreatetruecolor($newW, $newH);
-        
+
         // Maintain transparency if PNG/GIF
         imagealphablending($dstImg, false);
         imagesavealpha($dstImg, true);
@@ -61,7 +61,7 @@ class ImageService
         imagefilledrectangle($dstImg, 0, 0, $newW, $newH, $transparent);
 
         imagecopyresampled($dstImg, $srcImg, 0, 0, 0, 0, $newW, $newH, $w, $h);
-        
+
         if (!imagejpeg($dstImg, $full, 85)) {
             imagedestroy($srcImg);
             imagedestroy($dstImg);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace AI\ImageManager;
 
 use AI\ImageManager\Core\HttpRequest;
+use AI\ImageManager\Services\ImageRepository;
+use AI\ImageManager\Services\ImageService;
 
 final class GalleryController
 {
@@ -61,7 +63,7 @@ final class GalleryController
         $perPage = 48;
         $offset = ($page - 1) * $perPage;
 
-        $images = $this->repository->findMany(
+        $imageIterator = $this->repository->findMany(
             $filters,
             $sort,
             $perPage,
@@ -76,29 +78,43 @@ final class GalleryController
         // For simplicity, we'll just include the view logic here or in a separate file.
         // To keep it simple for this task, I will pass all data to a template.
         // In a real app, you'd use a Template Engine.
-        $this->renderView([
-            'images' => $images,
-            'filters' => $filters,
-            'sort' => $sort,
-            'page' => $page,
-            'totalPages' => $totalPages,
-            'models' => $models,
-            'tags' => $tags,
-            'offset' => $offset,
-            'perPage' => $perPage,
-            'totalCount' => $totalCount,
-            'imageService' => $this->imageService,
-        ]);
+        $this->renderView(
+            $imageIterator,
+            $models,
+            $tags,
+            $filters,
+            $sort,
+            $page,
+            $totalPages,
+            $offset,
+            $perPage,
+            $totalCount,
+        );
     }
 
-    private function renderView(array $data): void
-    {
+    /**
+     * @param array<string> $models
+     * @param array<int, string> $tags
+     * @param array<string, string> $filters
+     * @return void
+     */
+    private function renderView(
+        \Iterator $imageIterator,
+        array $models,
+        array $tags,
+        array $filters,
+        string $sort,
+        int $page,
+        int $totalPages,
+        int $offset,
+        int $perPage,
+        int $totalCount,
+    ): void {
         // For now, we will just include the original gallery.php content
         // but with variables replaced by $data.
         // This is a bit hacky for this refactor, but works for now.
         $viewFile = __DIR__ . '/templates/gallery_template.php'; // I'll create this.
         if (file_exists($viewFile)) {
-            extract($data);
             include $viewFile;
         } else {
             echo "View template not found.";

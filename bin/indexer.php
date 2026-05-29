@@ -33,7 +33,7 @@ require_once __DIR__ . '/../src/bootstrap.php';
 $config = ConfigurationService::getInstance();
 $indexer = new ImageIndexerService(
     new ImageRepository(DbConnectionService::getDb()),
-    new NsfwDetector($patterns, $allowlist),
+    new NsfwDetector($config),
     new TagExtractor(),
     new MetadataReader(),
 );
@@ -110,18 +110,11 @@ foreach ($imageFiles as $idx => $filePath) {
     if (count($batch) >= $batchSize) {
         $repo->beginTransaction();
         try {
-            $processed += $indexed->processBatch(
+            $processed += $indexer->processBatch(
                 $batch,
                 $sourceDir,
                 $nsfwDestDir,
                 $dryRun,
-                $repo,
-                $nsfwPatterns,
-                $nsfwAllowlist,
-                $indexed,
-                $skipped,
-                $nsfwCount,
-                $tagCache,
             );
             $repo->commit();
         } catch (Exception $e) {
@@ -148,18 +141,6 @@ if ($batch) {
             $sourceDir,
             $nsfwDestDir,
             $dryRun,
-            $repo,
-            $stmtInsert,
-            $stmtTagInsert,
-            $stmtMappingInsert,
-            $stmtNsfwLog,
-            $stmtPathExists,
-            $nsfwPatterns,
-            $nsfwAllowlist,
-            $indexed,
-            $skipped,
-            $nsfwCount,
-            $tagCache,
         );
         $repo->commit();
     } catch (Exception $e) {

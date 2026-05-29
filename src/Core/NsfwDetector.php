@@ -4,16 +4,29 @@ declare(strict_types=1);
 
 namespace AI\ImageManager\Core;
 
+use AI\ImageManager\Services\ConfigurationService;
+
 final class NsfwDetector
 {
     /**
-     * @param array<string> $patterns Regex patterns to flag content.
-     * @param array<string> $allowlist Patterns that, if matched, indicate safe content.
+     * Regex patterns to flag content.
+     *
+     * @var array<string>
      */
+    private array $patterns;
+
+    /**
+     * Patterns that, if matched, indicate safe content.
+     *
+     * @var array<string>
+     */
+    private array $allowlist;
+
     public function __construct(
-        private array $patterns,
-        private array $allowlist,
+        private ConfigurationService $config,
     ) {
+        $this->patterns = $this->loadList($this->config->getNsfwPatternsFile());
+        $this->allowlist = $this->loadList($this->config->getNsfwAllowlistFile());
     }
 
     /**
@@ -60,5 +73,24 @@ final class NsfwDetector
             "score" => $score,
             "reason" => $matchedReason
         ];
+    }
+
+    /**
+     * @return array<string>
+     */
+    private function loadList(string $listName): array
+    {
+        $patterns = [];
+        if (!file_exists($listName)) {
+            return $patterns;
+        }
+        foreach (file($listName, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            $line = trim($line);
+            if ($line === '' || $line[0] === '#') {
+                continue;
+            }
+            $patterns[] = $line;
+        }
+        return $patterns;
     }
 }

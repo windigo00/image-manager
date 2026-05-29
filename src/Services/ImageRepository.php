@@ -1,9 +1,11 @@
 <?php
 
-namespace AI\ImageManager;
+namespace AI\ImageManager\Services;
 
 use PDO;
 use PDOStatement;
+use AI\ImageManager\Model\Image;
+use AI\ImageManager\Model\Tag;
 
 final class ImageRepository
 {
@@ -13,11 +15,15 @@ final class ImageRepository
     private PDOStatement $stmtTagInsert;
     private PDOStatement $stmtMappingInsert;
     private PDOStatement $stmtNsfwLog;
+    private PDOStatement $stmtImagePathUpdate;
 
     public function __construct(PDO $pdo)
     {
         $this->pdo = $pdo;
+    }
 
+    public function initIndexerStatements()
+    {
         $this->stmtPathExists = $this->pdo->prepare("SELECT id FROM images WHERE file_path = :fp LIMIT 1");
 
         $this->stmtInsert = $this->pdo->prepare("
@@ -60,6 +66,8 @@ final class ImageRepository
             INSERT INTO nsfw_moves (image_id, source_path, dest_path, status, created_at)
             VALUES (:image_id, :src, :dst, :status, NOW())
             ");
+
+        $this->stmtImagePathUpdate = $this->pdo->prepare("UPDATE images SET file_path = :new_fp WHERE id = :id");
     }
 
     /**
@@ -67,9 +75,10 @@ final class ImageRepository
      * @param string $sort
      * @param int $limit
      * @param int $offset
-     * @return array<int, array<string, mixed>>
+     *
+     * @return \Iterator
      */
-    public function findMany(array $filters = [], string $sort = 'newest', int $limit = 48, int $offset = 0): array
+    public function findMany(array $filters = [], string $sort = 'newest', int $limit = 48, int $offset = 0): \Iterator
     {
         $where = [];
         $params = [];
@@ -128,7 +137,7 @@ final class ImageRepository
         $dataStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
         $dataStmt->execute();
 
-        return $dataStmt->fetchAll(PDO::FETCH_ASSOC);
+        return $dataStmt->getIterator();
     }
 
     public function count(array $filters = []): int
@@ -219,7 +228,7 @@ final class ImageRepository
         string  $model,
         ?int $seed,
         ?int $steps,
-        ?int $cfg_scale,
+        ?float $cfg_scale,
         string $sampler,
         bool $nsfw_flag,
         ?string $nsfw_reason,
@@ -230,33 +239,44 @@ final class ImageRepository
             ':fp' => $filePath,
             ':fn' => basename($filePath),
             ':fs' => $fsize,
-            ':w' => (int)$meta["width"],
-            ':h' => (int)$meta["height"],
-            ':prompt' => $meta["prompt"],
-            ':negprompt' => $meta["negative_prompt"],
-            ':model' => $meta["model"],
-            ':seed' => $meta["seed"] !== null ? (int)$meta["seed"] : null,
-            ':steps' => $meta["steps"] !== null ? (int)$meta["steps"] : null,
-            ':cfg' => $meta["cfg_scale"] !== null ? (float)$meta["cfg_scale"] : null,
-            ':sampler' => $meta["sampler"],
-            ':nsfw' => $nsfw["flag"] ? 1 : 0,
-            ':nsfwr' => $nsfw["reason"] ?? null,
-            ':nsfws' => $nsfw["score"],
+            ':w' => $width,
+            ':h' => $height,
+            ':prompt' => $prompt,
+            ':negprompt' => $negative_prompt,
+            ':model' => $model,
+            ':seed' => $seed,
+            ':steps' => $steps,
+            ':cfg' => $cfg_scale,
+            ':sampler' => $sampler,
+            ':nsfw' => $nsfw_flag ? 1 : 0,
+            ':nsfwr' => $nsfw_reason ?? null,
+            ':nsfws' => $nsfw_score,
         ]);
         return $this->pdo->lastInsertId();
     }
-    public function insertOrUpdateTag($parameters): bool
-    {
 
-    }
-    public function linkImageTag($parameters): bool
+    public function insertOrUpdateTag(string $tag): int
     {
-
+        $this->stmtTagInsert->execute([':tag' => $tag]);
+        return (int) $this->pdo->query("SELECT id FROM tags WHERE name = '" . $this->pdo->quote($tag) . "'")->fetchColumn();
     }
-    public function insertNsfwImageMove($parameters): bool
+
+    public function linkImageTag(int $imageId, int $tagId): bool
     {
-
+        $this->stmtMappingInsert->execute([':image_id' => $imageId, ':tag_id' => $tagId]);
     }
+
+    public function insertNsfwImageMove(int $imageId, string $filePath, string $destPath, string $status): bool
+    {
+        $this->stmtNsfwLog->execute([':image_id' => $imageId, ':src' => $filePath, ':dst' => $destPath, ':status' => $status]);
+    }
+
+    public function updateImagePath(int $imageId, string $destPath): bool
+    {
+        $this->stmtImagePathUpdate->execute([':new_fp' => $destPath, ':id' => $imageId]);
+    }
+
+
 
     public function imagePathExists(string $filePath): bool
     {

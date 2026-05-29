@@ -9,6 +9,7 @@ use RecursiveIteratorIterator;
 
 class ImageIndexerHelper
 {
+
     public function sanitizeToUtf8(string $text): string
     {
         return mb_convert_encoding($text, "UTF-8", "UTF-8");
@@ -17,12 +18,14 @@ class ImageIndexerHelper
     public function collectImageFiles(string $dir): array
     {
         $files = [];
-        if (!is_dir($dir)) return [];
+        if (!is_dir($dir)) {
+            return [];
+        }
         $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(
-                $dir,
-                RecursiveDirectoryIterator::SKIP_DOTS
-            )
+                new RecursiveDirectoryIterator(
+                        $dir,
+                        RecursiveDirectoryIterator::SKIP_DOTS
+                )
         );
 
         foreach ($iterator as $file) {
@@ -45,15 +48,15 @@ class ImageIndexerHelper
     public function readImageMetadata(string $filePath): array
     {
         $meta = [
-            "prompt"         => "",
+            "prompt" => "",
             "negative_prompt" => "",
-            "model"          => "",
-            "seed"           => null,
-            "steps"          => null,
-            "cfg_scale"      => null,
-            "sampler"        => "",
-            "width"          => null,
-            "height"         => null,
+            "model" => "",
+            "seed" => null,
+            "steps" => null,
+            "cfg_scale" => null,
+            "sampler" => "",
+            "width" => null,
+            "height" => null,
         ];
 
         if (!file_exists($filePath)) {
@@ -62,8 +65,8 @@ class ImageIndexerHelper
 
         $dims = @getimagesize($filePath);
         if ($dims) {
-            $meta["width"]  = (int)$dims[0];
-            $meta["height"] = (int)$dims[1];
+            $meta["width"] = (int) $dims[0];
+            $meta["height"] = (int) $dims[1];
         }
 
         $exif = @exif_read_data($filePath);
@@ -76,7 +79,7 @@ class ImageIndexerHelper
             $chunkMeta = $this->readPngChunks($filePath);
             if ($chunkMeta) {
                 foreach ($chunkMeta as $k => $v) {
-                    $chunkMeta[$k] = mb_convert_encoding((string)$v, "UTF-8", "UTF-8");
+                    $chunkMeta[$k] = mb_convert_encoding((string) $v, "UTF-8", "UTF-8");
                 }
                 $this->mergeChunkMetadata($chunkMeta, $meta);
             }
@@ -93,7 +96,18 @@ class ImageIndexerHelper
         return "";
     }
 
-    private function parseTextMetadata(string $text, array &$meta): void {}
-    private function readPngChunks(string $filePath): ?array { return null; }
-    private function mergeChunkMetadata(array $chunks, array &$meta): void {}
+    private function parseTextMetadata(string $text, array &$meta): void
+    {
+
+    }
+
+    private function readPngChunks(string $filePath): ?array
+    {
+        return null;
+    }
+
+    private function mergeChunkMetadata(array $chunks, array &$meta): void
+    {
+
+    }
 }

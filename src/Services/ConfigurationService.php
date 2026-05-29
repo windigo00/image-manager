@@ -129,4 +129,14 @@ final class ConfigurationService
     {
         return intval($this->INDEX_BATCH_SIZE);
     }
+
+    public function getNsfwPatternsFile(): string
+    {
+        return $this->NSFW_PATTERNS_FILE;
+    }
+
+    public function getNsfwAllowlistFile(): string
+    {
+        return $this->NSFW_ALLOWLIST_FILE;
+    }
 }
