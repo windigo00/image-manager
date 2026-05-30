@@ -20,13 +20,14 @@ CREATE TABLE IF NOT EXISTS images (
   cfg_scale       DECIMAL(4,2) DEFAULT NULL,
   sampler         VARCHAR(128) DEFAULT NULL,
   nsfw_flag       TINYINT(1) NOT NULL DEFAULT 0,
-  nsfw_reason     VARCHAR(255) DEFAULT NULL,
   nsfw_score      TINYINT UNSIGNED NOT NULL DEFAULT 0,
   indexed_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
+  created_at      INT DEFAULT NULL,
    UNIQUE KEY uk_file_path (file_path(768)),
   KEY idx_model (model),
   KEY idx_nsfw (nsfw_flag),
-  KEY idx_indexed (indexed_at)
+  KEY idx_indexed (indexed_at),
+  KEY idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Fulltext index on prompt for search

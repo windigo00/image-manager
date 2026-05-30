@@ -86,15 +86,11 @@
 
             <div class="grid">
                 <?php
-                foreach ($images as $img):
+                foreach ($imageIterator as $img):
                     $thumb = $imageService->getThumbnailPath($img['file_path']);
                     ?>
                     <div class="card" onclick='openModal(<?= json_encode($img) ?>)'>
-                        <?php if ($thumb): ?>
-                            <img src="gallery.php?id=<?= $img['id'] ?>" alt="" loading="lazy">
-                        <?php else: ?>
-                            <img src="<?= htmlspecialchars($img['file_path']) ?>" alt="" loading="lazy">
-                        <?php endif; ?>
+                        <img src="gallery.php?id=<?= $img['id'] ?>" alt="" loading="lazy">
                         <?php if ($img['nsfw_flag']): ?>
                             <span class="nsfw-badge">NSFW</span>
     <?php endif; ?>

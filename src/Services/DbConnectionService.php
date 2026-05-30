@@ -23,7 +23,7 @@ final class DbConnectionService
             ],
         );
         if ($useDb) {
-            $this->connection->prepare("USE ?;")->execute([$config->getDbName()]);
+            $this->connection->query('USE ' . $config->getDbName())->fetch();
         }
     }
 

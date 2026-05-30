@@ -33,7 +33,7 @@ require_once __DIR__ . '/../src/bootstrap.php';
 $config = ConfigurationService::getInstance();
 $indexer = new ImageIndexerService(
     new ImageRepository(DbConnectionService::getDb($config)),
-    new MetadataReader(),
+    new MetadataReader($config),
     new NsfwDetector($config),
     new TagExtractor(),
 );

@@ -62,11 +62,11 @@ final class ImageIndexerService
                     $meta["model"],
                     $meta["seed"] !== null ? intval($meta["seed"]) : null,
                     $meta["steps"] !== null ? intval($meta["steps"]) : null,
-                    $meta["cfg_scale"] !== null ? floatval($meta["cfg_scale"]) : null,
+                    $meta["cfg"] !== null ? floatval($meta["cfg"]) : null,
                     $meta["sampler"],
                     boolval($nsfw["flag"]),
-                    $nsfw["reason"] ?? null,
                     $nsfw["score"],
+                    intval(filectime($filePath)),
                 );
 
                 $tags = $this->tagExtractor->extract($meta["prompt"]);
@@ -99,7 +99,7 @@ final class ImageIndexerService
                 $stats['processed']++;
 
             } catch (Exception $e) {
-                // Log error in production
+                throw $e;
             }
         }
 
@@ -139,7 +139,11 @@ final class ImageIndexerService
         foreach ($iterator as $file) {
             $ext = strtolower($file->getExtension());
             if (in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'bmp'])) {
-                $files[] = $file->getPathname();
+                $path = realpath($file->getPathname());
+                if ($path === false) {
+                    throw new Exception($file->getPathname());
+                }
+                $files[] = $path;
             }
         }
 

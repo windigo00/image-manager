@@ -31,11 +31,11 @@ final class ImageRepository
             INSERT INTO images (
                 file_path, file_name, file_size, width, height,
                 prompt, negative_prompt, model, seed, steps, cfg_scale, sampler,
-                nsfw_flag, nsfw_reason, nsfw_score, indexed_at
+                nsfw_flag, nsfw_score, indexed_at, created_at
             ) VALUES (
                 :fp, :fn, :fs, :w, :h,
                 :prompt, :negprompt, :model, :seed, :steps, :cfg, :sampler,
-                :nsfw, :nsfwr, :nsfws, NOW()
+                :nsfw, :nsfws, NOW(), :created
             )
             -- ON DUPLICATE KEY UPDATE
             --    file_size       = VALUES(file_size),
@@ -233,8 +233,8 @@ final class ImageRepository
         ?float $cfg_scale,
         string $sampler,
         bool $nsfw_flag,
-        ?string $nsfw_reason,
         int $nsfw_score,
+        int $created,
     ): int
     {
         $this->stmtInsert->execute([
@@ -251,8 +251,8 @@ final class ImageRepository
             ':cfg' => $cfg_scale,
             ':sampler' => $sampler,
             ':nsfw' => $nsfw_flag ? 1 : 0,
-            ':nsfwr' => $nsfw_reason ?? null,
             ':nsfws' => $nsfw_score,
+            ':created' => $created,
         ]);
         return $this->connectionService->getPDO()->lastInsertId();
     }

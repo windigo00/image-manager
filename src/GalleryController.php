@@ -110,11 +110,13 @@ final class GalleryController
         int $perPage,
         int $totalCount,
     ): void {
+        $imageService = $this->imageService;
         // For now, we will just include the original gallery.php content
         // but with variables replaced by $data.
         // This is a bit hacky for this refactor, but works for now.
         $viewFile = __DIR__ . '/templates/gallery_template.php'; // I'll create this.
         if (file_exists($viewFile)) {
+
             include $viewFile;
         } else {
             echo "View template not found.";

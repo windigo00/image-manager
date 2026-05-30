@@ -13,3 +13,4 @@
 .phpunit.result.cache
 moves.log
 /nbproject
+/web/thumbs
