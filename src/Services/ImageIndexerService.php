@@ -48,7 +48,7 @@ final class ImageIndexerService
                     continue;
                 }
 
-                $meta = $this->metadataReader->read($filePath, [self::class, 'sanitizeToUtf8']);
+                $meta = $this->metadataReader->read($filePath);
                 $nsfw = $this->nsfwDetector->classify($meta["prompt"], $meta["negative_prompt"]);
                 $fsize = @filesize($filePath);
 

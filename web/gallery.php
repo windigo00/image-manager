@@ -10,11 +10,12 @@ use AI\ImageManager\Services\DbConnectionService;
 
 require_once __DIR__ . '/../src/bootstrap.php';
 
+$config = ConfigurationService::getInstance();
 $controller = new GalleryController(
-    new ImageRepository(DbConnectionService::getDb()),
+    new ImageRepository(DbConnectionService::getDb($config)),
     new ImageService(
-        ConfigurationService::getThumbnailDirectory(),
-        ConfigurationService::getThumbnailMaximalDimension(),
+        $config->getThumbnailDirectory(),
+        $config->getThumbnailMaximalDimension(),
     ),
     new HttpRequest(),
 );

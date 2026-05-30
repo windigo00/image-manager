@@ -18,7 +18,7 @@ class TagExtractor
             return [];
         }
 
-        $raw = array_map('trim', explode(',', strtolower($prompt)));
+        $raw = array_map('trim', explode(',', strtolower(str_replace("\n", ',', $prompt))));
         $tags = [];
 
         foreach ($raw as $token) {

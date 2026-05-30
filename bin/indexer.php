@@ -32,7 +32,7 @@ require_once __DIR__ . '/../src/bootstrap.php';
 
 $config = ConfigurationService::getInstance();
 $indexer = new ImageIndexerService(
-    new ImageRepository(DbConnectionService::getDb()),
+    new ImageRepository(DbConnectionService::getDb($config)),
     new MetadataReader(),
     new NsfwDetector($config),
     new TagExtractor(),
@@ -67,18 +67,17 @@ $sourceDir = rtrim($opts['source'], '/\\');
 $nsfwDestDir = rtrim($opts['nsfw-dir'], '/\\');
 $dryRun = $opts['dry-run'] || $config->isNsfwDryRun();
 
+$indexer->ensureNsfwDirExists($nsfwDestDir);
+
 if ($opts['execute-moves']) {
     $indexer->executePendingMoves();
     exit(0);
 }
 
-
 if (!is_dir($sourceDir)) {
     fwrite(STDERR, "ERROR: Source directory does not exist: $sourceDir\n");
     exit(1);
 }
-
-$indexer->ensureNsfwDirExists($nsfwDestDir);
 
 // ---- Collect Image Files ----
 fwrite(STDERR, "Scanning: {$sourceDir}\n");

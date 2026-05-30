@@ -26,7 +26,6 @@ final class NsfwDetector
         private ConfigurationService $config,
     ) {
         $this->patterns = $this->loadList($this->config->getNsfwPatternsFile());
-        $this->allowlist = $this->loadList($this->config->getNsfwAllowlistFile());
     }
 
     /**
@@ -40,38 +39,18 @@ final class NsfwDetector
     {
         $combined = strtolower($prompt . " " . $negativePrompt);
 
-        // 1. Check Allowlist first (if it matches, it's definitely NOT NSFW)
-        foreach ($this->allowlist as $pattern) {
-            if (preg_match("/{$pattern}/i", $combined)) {
-                return [
-                    "flag" => false,
-                    "score" => 0,
-                    "reason" => null
-                ];
-            }
-        }
-
         // 2. Check NSFW patterns
         $score = 0;
-        $matchedReason = null;
 
         foreach ($this->patterns as $pattern) {
             if (preg_match("/{$pattern}/i", $combined)) {
                 $score++;
-                if ($matchedReason === null) {
-                    $matchedReason = $pattern;
-                }
-                // We can stop at the first match to keep it efficient, or continue for score.
-                // The original code had a break here but commented about a threshold.
-                // I'll implement it such that it continues to find more matches if we want a score,
-                // but breaks after one for simple flag detection as per original logic.
             }
         }
 
         return [
             "flag" => $score >= 1,
             "score" => $score,
-            "reason" => $matchedReason
         ];
     }
 

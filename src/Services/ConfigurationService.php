@@ -8,40 +8,45 @@ final class ConfigurationService
 {
     private static self $instance;
 
-    /**
-     * @param array{
-     *              DB_HOST: string,
-     *              DB_PORT: string,
-     *              DB_NAME: string,
-     *              DB_USER: string,
-     *              DB_PASS: string,
-     *              IMAGE_SOURCE_DIR: string,
-     *              NSFW_DEST_DIR: string,
-     *              NSFW_DRY_RUN: string,
-     *              INDEX_BATCH_SIZE: string,
-     *              GALLERY_PAGE_SIZE: string,
-     *              GALLERY_PER_PAGE: string,
-     *              SERVER_HOST: string,
-     *              SERVER_PORT: string,
-     *              NSFW_SENSITIVITY: string,
-     *              THUMB_DIR: string,
-     *              THUMB_MAX_DIM: string,
-     *              MOVES_LOG_FILE: string,
-     *              PROMPT_KEYS: array<string>,
-     *              NEGPROMPT_KEYS: array<string>,
-     *              MODEL_KEYS: array<string>,
-     *              SEED_KEYS: array<string>,
-     *              STEPS_KEYS: array<string>,
-     *              CFG_KEYS: array<string>,
-     *              SAMPLER_KEYS: array<string>,
-     *              NSFW_PATTERNS_FILE: string,
-     *              NSFW_ALLOWLIST_FILE: string,
-     *              NSFW_THRESHOLD: string
-     *             } $cfg
-     */
-    public static function init(array $cfg): void
+    public static function init(string $configFilePath): void
     {
-        self::$instance = new self(...$cfg);
+        self::$instance = new self(...self::parseConfigFile($configFilePath));
+    }
+
+    /**
+     * @return array{
+     *               DB_HOST: string,
+     *               DB_PORT: string,
+     *               DB_NAME: string,
+     *               DB_USER: string,
+     *               DB_PASS: string,
+     *               IMAGE_SOURCE_DIR: string,
+     *               NSFW_DEST_DIR: string,
+     *               NSFW_DRY_RUN: string,
+     *               INDEX_BATCH_SIZE: string,
+     *               GALLERY_PAGE_SIZE: string,
+     *               GALLERY_PER_PAGE: string,
+     *               SERVER_HOST: string,
+     *               SERVER_PORT: string,
+     *               NSFW_SENSITIVITY: string,
+     *               THUMB_DIR: string,
+     *               THUMB_MAX_DIM: string,
+     *               MOVES_LOG_FILE: string,
+     *               NSFW_PATTERNS_FILE: string,
+     *               NSFW_ALLOWLIST_FILE: string,
+     *               NSFW_THRESHOLD: string
+     *             }
+     */
+    private static function parseConfigFile(string $configFilePath): array
+    {
+        if (!file_exists($configFilePath)) {
+            throw new \Exception('Error: config file does not exist.', 1);
+        }
+        $iniArray = parse_ini_file($configFilePath);
+        if ($iniArray === false) {
+            throw new \Exception('Error: config file parsing failed.', 1);
+        }
+        return $iniArray;
     }
 
     private function __construct(
@@ -62,13 +67,6 @@ final class ConfigurationService
         private string $THUMB_DIR,
         private string $THUMB_MAX_DIM,
         private string $MOVES_LOG_FILE,
-        private array $PROMPT_KEYS,
-        private array $NEGPROMPT_KEYS,
-        private array $MODEL_KEYS,
-        private array $SEED_KEYS,
-        private array $STEPS_KEYS,
-        private array $CFG_KEYS,
-        private array $SAMPLER_KEYS,
         private string $NSFW_PATTERNS_FILE,
         private string $NSFW_ALLOWLIST_FILE,
         private string $NSFW_THRESHOLD,
@@ -79,6 +77,11 @@ final class ConfigurationService
     public static function getInstance(): self
     {
         return self::$instance;
+    }
+
+    public static function getInstanceFromFile(string $configFilePath): self
+    {
+        return new self(...self::parseConfigFile($configFilePath));
     }
 
     // --------------------- Database ---------------------------------
@@ -96,6 +99,11 @@ final class ConfigurationService
     public function getDbConfig(): string
     {
         return "mysql:host={$this->DB_HOST};port={$this->DB_PORT};dbname={$this->DB_NAME};charset=utf8mb4";
+    }
+
+    public function getDbName(): string
+    {
+        return $this->DB_NAME;
     }
 
     // ------------------ Image Service -------------------------------

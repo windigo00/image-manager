@@ -8,7 +8,8 @@
     },
     "autoload": {
         "psr-4": {
-            "AI\\ImageManager\\": "src/"
+            "AI\\ImageManager\\": "src/",
+            "Tests\\": "tests/"
         }
     },
     "config": {

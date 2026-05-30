@@ -9,7 +9,6 @@ use AI\ImageManager\Model\Tag;
 
 final class ImageRepository
 {
-    private PDO $pdo;
     private PDOStatement $stmtPathExists;
     private PDOStatement $stmtInsert;
     private PDOStatement $stmtTagInsert;
@@ -18,16 +17,17 @@ final class ImageRepository
     private PDOStatement $stmtImagePathUpdate;
     private PDOStatement $stmtUpdateMoveStatus;
 
-    public function __construct(PDO $pdo)
+    public function __construct(
+        private DbConnectionService $connectionService,
+    )
     {
-        $this->pdo = $pdo;
     }
 
     public function initIndexerStatements()
     {
-        $this->stmtPathExists = $this->pdo->prepare("SELECT id FROM images WHERE file_path = :fp LIMIT 1");
+        $this->stmtPathExists = $this->connectionService->getPDO()->prepare("SELECT id FROM images WHERE file_path = :fp LIMIT 1");
 
-        $this->stmtInsert = $this->pdo->prepare("
+        $this->stmtInsert = $this->connectionService->getPDO()->prepare("
             INSERT INTO images (
                 file_path, file_name, file_size, width, height,
                 prompt, negative_prompt, model, seed, steps, cfg_scale, sampler,
@@ -54,22 +54,22 @@ final class ImageRepository
             --    indexed_at      = VALUES(indexed_at)
             ");
 
-        $this->stmtTagInsert = $this->pdo->prepare("
+        $this->stmtTagInsert = $this->connectionService->getPDO()->prepare("
             INSERT INTO tags (name)
             VALUES (:tag)
             ON DUPLICATE KEY UPDATE name = VALUES(name)
             ");
-        $this->stmtMappingInsert = $this->pdo->prepare("
+        $this->stmtMappingInsert = $this->connectionService->getPDO()->prepare("
             INSERT IGNORE INTO image_tag_mapping (image_id, tag_id)
             VALUES (:image_id, :tag_id)
             ");
-        $this->stmtNsfwLog = $this->pdo->prepare("
+        $this->stmtNsfwLog = $this->connectionService->getPDO()->prepare("
             INSERT INTO nsfw_moves (image_id, source_path, dest_path, status, created_at)
             VALUES (:image_id, :src, :dst, :status, NOW())
             ");
 
-        $this->stmtImagePathUpdate = $this->pdo->prepare("UPDATE images SET file_path = :new_fp WHERE id = :id");
-        $this->stmtUpdateMoveStatus = $this->pdo->prepare("UPDATE nsfw_moves SET status = 'moved' WHERE id = :id");
+        $this->stmtImagePathUpdate = $this->connectionService->getPDO()->prepare("UPDATE images SET file_path = :new_fp WHERE id = :id");
+        $this->stmtUpdateMoveStatus = $this->connectionService->getPDO()->prepare("UPDATE nsfw_moves SET status = 'moved' WHERE id = :id");
     }
 
     /**
@@ -130,7 +130,7 @@ final class ImageRepository
         $orderBy = $allowedSorts[$sort] ?? $allowedSorts['newest'];
 
         $dataSql = "SELECT i.* FROM images i {$whereClause} ORDER BY {$orderBy} LIMIT :limit OFFSET :offset";
-        $dataStmt = $this->pdo->prepare($dataSql);
+        $dataStmt = $this->connectionService->getPDO()->prepare($dataSql);
         foreach ($params as $k => $v) {
             $type = is_int($v) ? PDO::PARAM_INT : PDO::PARAM_STR;
             $dataStmt->bindValue($k, $v, $type);
@@ -183,7 +183,7 @@ final class ImageRepository
 
         $whereClause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
         $sql = "SELECT COUNT(*) FROM images i {$whereClause}";
-        $stmt = $this->pdo->prepare($sql);
+        $stmt = $this->connectionService->getPDO()->prepare($sql);
         foreach ($params as $k => $v) {
             $type = is_int($v) ? PDO::PARAM_INT : PDO::PARAM_STR;
             $stmt->bindValue($k, $v, $type);
@@ -194,7 +194,7 @@ final class ImageRepository
 
     public function findById(int $id): ?array
     {
-        $stmt = $this->pdo->prepare("SELECT * FROM images WHERE id = ?");
+        $stmt = $this->connectionService->getPDO()->prepare("SELECT * FROM images WHERE id = ?");
         $stmt->execute([$id]);
         $result = $stmt->fetch(PDO::FETCH_ASSOC);
         return $result ?: null;
@@ -202,7 +202,7 @@ final class ImageRepository
 
     public function getModels(): array
     {
-        return $this->pdo->query("SELECT DISTINCT model FROM images WHERE model != '' ORDER BY model LIMIT 50")->fetchAll(PDO::FETCH_COLUMN);
+        return $this->connectionService->getPDO()->query("SELECT DISTINCT model FROM images WHERE model != '' ORDER BY model LIMIT 50")->fetchAll(PDO::FETCH_COLUMN);
     }
 
     public function getTopTags(int $limit = 40): array
@@ -214,7 +214,7 @@ final class ImageRepository
             GROUP BY t.id
             ORDER BY cnt DESC
             LIMIT ?";
-        $stmt = $this->pdo->prepare($sql);
+        $stmt = $this->connectionService->getPDO()->prepare($sql);
         $stmt->bindValue(1, $limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -254,13 +254,13 @@ final class ImageRepository
             ':nsfwr' => $nsfw_reason ?? null,
             ':nsfws' => $nsfw_score,
         ]);
-        return $this->pdo->lastInsertId();
+        return $this->connectionService->getPDO()->lastInsertId();
     }
 
     public function insertOrUpdateTag(string $tag): int
     {
         $this->stmtTagInsert->execute([':tag' => $tag]);
-        $stmt = $this->pdo->prepare("SELECT id FROM tags WHERE name = ?");
+        $stmt = $this->connectionService->getPDO()->prepare("SELECT id FROM tags WHERE name = ?");
         $stmt->execute([$tag]);
         return (int) $stmt->fetchColumn();
     }
@@ -288,7 +288,7 @@ final class ImageRepository
 
     public function getPendingMoves() : array
     {
-        $stmt = $this->pdo->query("
+        $stmt = $this->connectionService->getPDO()->query("
             SELECT id, image_id, source_path, dest_path
             FROM nsfw_moves
             WHERE status = 'dry-run'
@@ -303,16 +303,16 @@ final class ImageRepository
 
     public function beginTransaction(): void
     {
-        $this->pdo->beginTransaction();
+        $this->connectionService->getPDO()->beginTransaction();
     }
 
     public function commit(): void
     {
-        $this->pdo->commit();
+        $this->connectionService->getPDO()->commit();
     }
 
     public function rollBack(): void
     {
-        $this->pdo->rollBack();
+        $this->connectionService->getPDO()->rollBack();
     }
 }
