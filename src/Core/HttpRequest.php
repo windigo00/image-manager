@@ -18,9 +18,14 @@ class HttpRequest
         $this->files = $_FILES;
     }
 
-    public function getFullImage(): bool
+    public function isJson(): bool
     {
-        return isset($this->get['full']) && $this->get['full'] == '1';
+        return isset($this->get['format']) && $this->get['format'] === 'json';
+    }
+
+    public function isFullImage(): bool
+    {
+        return isset($this->get['full']) && $this->get['full'] === '1';
     }
 
     public function getImageId(): ?int
@@ -36,7 +41,7 @@ class HttpRequest
 
 
     /**
-     * @return array<string, string>
+     * @return array<string, int|string>
      */
     public function getFilters(): array
     {
@@ -51,10 +56,10 @@ class HttpRequest
             $filters['model'] = $this->get['model'];
         }
         if (isset($this->get['min_width'])) {
-            $filters['min_width'] = (int) $this->get['min_width'];
+            $filters['min_width'] = intval($this->get['min_width']);
         }
         if (isset($this->get['min_height'])) {
-            $filters['min_height'] = (int) $this->get['min_height'];
+            $filters['min_height'] = intval($this->get['min_height']);
         }
         if (isset($this->get['nsfw'])){
             $filters['nsfw'] = $this->get['nsfw'];

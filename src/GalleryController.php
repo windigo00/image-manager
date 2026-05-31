@@ -14,7 +14,6 @@ final class GalleryController
         private ImageService $imageService,
         private HttpRequest $request,
     ) {
-
     }
 
     public function handleRequest(): void
@@ -24,7 +23,53 @@ final class GalleryController
             return;
         }
 
+        if ($this->request->isJson()) {
+            $this->handleJsonResponse();
+            return;
+        }
+
         $this->handleGalleryView();
+    }
+
+    private function handleJsonResponse(): void
+    {
+        $filters = $this->request->getFilters();
+        $sort = $this->request->getSorting();
+        $page = $this->request->getPage();
+        $perPage = 100;
+        $offset = ($page - 1) * $perPage;
+
+        $imageIterator = $this->repository->findMany(
+            $filters,
+            $sort,
+            $perPage,
+            $offset,
+        );
+
+        $images = [];
+        foreach ($imageIterator as $img) {
+            $images[] = array_merge($img, [
+                'thumbnail_url' => 'gallery.php?id=' . $img['id'],
+                'full_url' => 'gallery.php?id=' . $img['id'] . '&full=1',
+                'file_name' => basename($img['file_path'])
+            ]);
+        }
+
+        $totalCount = $this->repository->count($filters);
+        $models = $this->repository->getModels();
+        $tags = $this->repository->getTopTags(40);
+
+        header('Content-Type: application/json');
+        echo json_encode([
+            'images' => $images,
+            'totalCount' => $totalCount,
+            'models' => $models,
+            'tags' => $tags,
+            'filters' => $filters,
+            'sort' => $sort,
+            'page' => $page,
+            'totalPages' => (int)ceil($totalCount / $perPage),
+        ]);
     }
 
     private function handleImageRequest(): void
@@ -41,7 +86,7 @@ final class GalleryController
             return;
         }
 
-        if ($this->request->getFullImage()) {
+        if ($this->request->isFullImage()) {
             $this->imageService->serveImage($filePath);
         } else {
             $thumbPath = $this->imageService->getThumbnailPath($filePath);
@@ -75,48 +120,8 @@ final class GalleryController
         $models = $this->repository->getModels();
         $tags = $this->repository->getTopTags(40);
 
-        // For simplicity, we'll just include the view logic here or in a separate file.
-        // To keep it simple for this task, I will pass all data to a template.
-        // In a real app, you'd use a Template Engine.
-        $this->renderView(
-            $imageIterator,
-            $models,
-            $tags,
-            $filters,
-            $sort,
-            $page,
-            $totalPages,
-            $offset,
-            $perPage,
-            $totalCount,
-        );
-    }
-
-    /**
-     * @param array<string> $models
-     * @param array<int, string> $tags
-     * @param array<string, string> $filters
-     * @return void
-     */
-    private function renderView(
-        \Iterator $imageIterator,
-        array $models,
-        array $tags,
-        array $filters,
-        string $sort,
-        int $page,
-        int $totalPages,
-        int $offset,
-        int $perPage,
-        int $totalCount,
-    ): void {
-        $imageService = $this->imageService;
-        // For now, we will just include the original gallery.php content
-        // but with variables replaced by $data.
-        // This is a bit hacky for this refactor, but works for now.
-        $viewFile = __DIR__ . '/templates/gallery_template.php'; // I'll create this.
+        $viewFile = __DIR__ . '/templates/gallery_template.php';
         if (file_exists($viewFile)) {
-
             include $viewFile;
         } else {
             echo "View template not found.";

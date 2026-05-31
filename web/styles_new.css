@@ -259,6 +259,11 @@ body {
     gap: 12px;
     margin-top: 40px;
 }
+.pagination .current {
+    background-color: var(--accent-color);
+    color: #fff;
+    border-color: var(--accent-color);
+}
 
 .pagination a, .pagination span {
     padding: 8px 16px;
@@ -276,12 +281,37 @@ body {
     border-color: var(--text-muted);
 }
 
-.pagination .current {
-    background-color: var(--accent-color);
-    color: #fff;
-    border-color: var(--accent-color);
+.gallery-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
 }
 
+.layout-selector-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#three-canvas-container {
+    width: 100%;
+    height: calc(100vh - 150px);
+    border-radius: var(--border-radius);
+    background-color: #000;
+    cursor: move;
+}
+
+.tag-cloud-item {
+    background-color: var(--card-bg);
+    color: var(--text-main);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    border: 1px solid var(--border-color);
+    display: inline-block;
+    margin: 2px;
+}
 /* Modal */
 .modal-overlay {
     display: none;
