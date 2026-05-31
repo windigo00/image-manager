@@ -29,27 +29,75 @@ function initThree() {
 
     window.addEventListener('resize', onWindowResize);
     container.addEventListener('mousedown', onMouseDown);
-    document.getElementById('layout-selector').addEventListener('change', (e) => {
-        currentLayout = e.target.value;
-        fetchGalleryData();
+    
+    // Handle layout selector change
+    const layoutSelector = document.getElementById('layout-selector');
+    if (layoutSelector) {
+        layoutSelector.addEventListener('change', (e) => {
+            currentLayout = e.target.value;
+            fetchGalleryData(window.location.href);
+        });
+    }
+
+    // Handle filter form submission via AJAX
+    const filterForm = document.getElementById('filter-form');
+    if (filterForm) {
+        filterForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = new FormData(filterForm);
+            const url = new URL(window.location.href);
+            formData.forEach((value, key) => url.searchParams.set(key, value));
+            fetchGalleryData(url.toString(), true);
+        });
+    }
+
+    // Handle pagination clicks via AJAX
+    document.addEventListener('click', (e) => {
+        const anchor = e.target.closest('.pagination a');
+        if (anchor) {
+            e.preventDefault();
+            fetchGalleryData(anchor.href, true);
+        }
     });
 
-    fetchGalleryData();
+    // Handle browser back/forward buttons
+    window.addEventListener('popstate', () => {
+        fetchGalleryData(window.location.href, false);
+    });
+
+    fetchGalleryData(window.location.href, false);
     animate();
 }
 
-async function fetchGalleryData() {
-    const url = new URL(window.location.href);
+async function fetchGalleryData(urlStr, shouldPushState = false) {
+    const url = new URL(urlStr);
     url.searchParams.set('format', 'json');
 
     try {
         const response = await fetch(url);
         const data = await response.json();
+        
         renderLayout(data.images);
+        updateUI(data);
+
+        if (shouldPushState) {
+            window.history.pushState(null, '', url.toString());
+        }
     } catch (err) {
         console.error("Error fetching gallery data:", err);
     }
+}
 
+function updateUI(data) {
+    const resultsInfo = document.querySelector('.results-info');
+    if (resultsInfo) {
+        resultsInfo.textContent = `Total images: ${data.totalCount}`;
+    }
+
+    const paginationContainer = document.querySelector('.sidebar .pagination');
+    if (paginationContainer && data.pagination_html) {
+        paginationContainer.innerHTML = data.pagination_html;
+    }
 }
 
 function renderLayout(images) {
@@ -129,7 +177,6 @@ function animate() {
     renderer.render(scene, camera);
 }
 
-// Modal functions (attached to window for HTML onclick)
 window.openModal = function(img) {
     document.getElementById('modal-img').src = img.full_url;
     document.getElementById('modal-file').textContent = img.file_name || '';
@@ -154,5 +201,6 @@ window.openModal = function(img) {
 window.closeModal = function() {
     document.getElementById('modal').classList.remove('active');
 };
+
 
 initThree();

@@ -58,6 +58,7 @@ final class GalleryController
         $totalCount = $this->repository->count($filters);
         $models = $this->repository->getModels();
         $tags = $this->repository->getTopTags(40);
+        $totalPages = (int)ceil($totalCount / $perPage);
 
         header('Content-Type: application/json');
         echo json_encode([
@@ -68,8 +69,74 @@ final class GalleryController
             'filters' => $filters,
             'sort' => $sort,
             'page' => $page,
-            'totalPages' => (int)ceil($totalCount / $perPage),
+            'totalPages' => $totalPages,
+            'pagination_html' => $this->generatePaginationHtml($page, $totalPages, $filters, $sort)
         ]);
+    }
+
+    private function generatePaginationHtml(int $page, int $totalPages, array $filters, string $sort): string
+    {
+        if ($totalPages <= 1) return '';
+
+        $html = '<div class="pagination">';
+        $queryParams = $this->buildQueryString($filters, $sort, $page);
+
+        if ($page > 1) {
+            $prevPage = $page - 1;
+            $prevUrl = $this->buildUrlWithPage($queryParams, $prevPage);
+            $html .= '<a href="' . $prevUrl . '">‹ Prev</a>';
+        }
+
+        for ($p = max(1, $page - 2); $p <= min($totalPages, $page + 2); $p++) {
+            $url = $this->buildUrlWithPage($queryParams, $p);
+            $activeClass = ($p === $page) ? ' class="current"' : '';
+            $html .= '<a href="' . $url . '"' . $activeClass . '>' . $p . '</a>';
+        }
+
+        if ($page < $totalPages) {
+            $nextPage = $page + 1;
+            $nextUrl = $this->buildUrlWithPage($queryParams, $nextPage);
+            $html .= '<a href="' . $nextUrl . '">Next ›</a>';
+        }
+
+        $html .= '</div>';
+        return $html;
+    }
+
+    private function buildQueryString(array $filters, string $sort, int $page): string
+    {
+        // We don't include page here, because buildUrlWithPage adds it.
+        // Actually, let's just return the base query parameters.
+        $params = [];
+        foreach ($filters as $k => $v) {
+            if ($v !== '') $params[$k] = $v;
+        }
+        if ($sort !== '') $params['sort'] = $sort;
+
+        return http_build_query($params);
+    }
+
+    private function buildUrlWithPage(string $queryString, int $page): string
+    {
+        $url = 'gallery.php?';
+        if (!empty($queryString)) {
+            $url .= $queryString;
+            if (strpos($url, '&') === false && strpos($url, '?') !== false) {
+                 // This is a bit messy because http_build_query doesn't handle the '?' prefix well if we append.
+            }
+        }
+        
+        // Let's simplify: just use a clean approach.
+        $parts = explode('&', $queryString);
+        $params = [];
+        foreach ($parts as $part) {
+            if ($part !== '') {
+                $kv = explode('=', $part, 2);
+                $params[$kv[0]] = $kv[1] ?? '';
+            }
+        }
+        $params['page'] = $page;
+        return 'gallery.php?' . http_build_query($params);
     }
 
     private function handleImageRequest(): void
@@ -101,7 +168,6 @@ final class GalleryController
 
     public function handleGalleryView(): void
     {
-        // Collect filters from GET
         $filters = $this->request->getFilters();
         $sort = $this->request->getSorting();
         $page = $this->request->getPage();
@@ -119,6 +185,7 @@ final class GalleryController
 
         $models = $this->repository->getModels();
         $tags = $this->repository->getTopTags(40);
+        $paginationHtml = $this->generatePaginationHtml($page, $totalPages, $filters, $sort);
 
         $viewFile = __DIR__ . '/templates/gallery_template.php';
         if (file_exists($viewFile)) {
